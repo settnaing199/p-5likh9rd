@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Outlet map & electrical plan</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#1c1e21;--mute:#6b7078;--line:#e3e1dc;--bg:#faf9f6;--card:#fff;
+    --seen:#1f8a5b;--add:#e0761a;--fix:#c8312b;--verify:#7a6cc4;--wall:#3a3d42}
+  :root{color-scheme:light}
+  *{box-sizing:border-box}
+  button,select,input,textarea{color:var(--ink)}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:1.5}
+  header{padding:28px 32px 8px;max-width:1280px;margin:0 auto}
+  h1{margin:0;font-size:24px;letter-spacing:-.02em}
+  .sub{color:var(--mute);margin-top:4px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
+  .chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12.5px}
+  .chip b{font-weight:600}
+  .chip.red{border-color:#f0c9c6;background:#fdf3f2;color:#8f221d}
+  main{max-width:1280px;margin:0 auto;padding:8px 32px 48px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px}
+  @media (max-width:1000px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+  .tabs button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 14px;cursor:pointer}
+  .tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .tabs button:not(.on):hover,.bar button:not(.on):not(.primary):not(:disabled):hover{background:#f3f2ee}
+  .planwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  svg{display:block}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:12.5px;color:var(--mute)}
+  .legend{gap:6px!important;align-items:center}
+  .legend .lh{font-size:12px;color:var(--mute);margin-right:2px}
+  .lg{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12.5px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 10px 4px 6px;cursor:pointer}
+  .lg small{color:var(--mute);font-size:11px}
+  .lg:hover{background:#f3f2ee} .lg.off{opacity:.45;text-decoration:line-through;background:#f5f4f0}
+  .expbar{display:flex;align-items:center;gap:10px;margin-top:10px} .expbar .meta{font-size:12px;color:var(--mute)}
+  #expBtn{font:inherit;font-size:13px;border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+  #expModal{position:fixed;inset:0;background:rgba(20,22,25,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+  #expModal .box{background:#fff;border-radius:14px;max-width:min(1100px,96vw);max-height:92vh;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+  #expModal img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+  #expModal .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  #expModal a,#expModal button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer;text-decoration:none}
+  #expModal .primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+  #hidBar{display:flex;align-items:center;gap:10px;font-size:12.5px;color:#7d5508;margin-top:8px} #hidBar:empty{display:none}
+  #hidBar button{font:inherit;font-size:12.5px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer}
+  .li .eye{margin-left:auto;flex:none;border:0;background:transparent;color:#9aa0a8;padding:2px 4px;border-radius:6px;cursor:pointer;display:flex}
+  .li .eye:hover{background:#e9e7e1;color:var(--ink)}
+  .li.hid{opacity:.5} .li.hid .eye{color:#c8312b;opacity:1}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;margin-right:6px}
+  .seg button{border:0!important;border-radius:0!important;border-right:1px solid var(--line)!important}
+  .seg button:last-child{border-right:0!important}
+  .dot.sq{border-radius:4px}
+  .ring{width:10px;height:10px;border-radius:50%;border:1.5px solid #9aa0a8;display:inline-block}
+  .li .n.sq{border-radius:6px}
+  .dot{width:14px;height:14px;border-radius:50%;display:inline-block;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+  .mk{cursor:pointer}
+  .mk:hover circle.b, .mk.sel circle.b{stroke:#111;stroke-width:2.5}
+  #detail h3{margin:0 0 2px;font-size:16px}
+  #detail .tag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:6px;color:#fff;margin-bottom:8px}
+  #detail p{margin:6px 0}
+  #detail .meta{color:var(--mute);font-size:12.5px}
+  .list{margin-top:14px;display:flex;flex-direction:column;gap:4px;max-height:420px;overflow:auto}
+  .li{display:flex;gap:10px;align-items:flex-start;padding:7px 8px;border-radius:8px;cursor:pointer}
+  .li:hover,.li.sel{background:#f3f2ee}
+  .li .n{flex:none;width:22px;height:22px;border-radius:50%;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .li .t{font-size:13px}
+  .li .t small{display:block;color:var(--mute);font-size:11.5px}
+  section.wide{max-width:1280px;margin:0 auto;padding:0 32px 40px}
+  h2{font-size:17px;margin:28px 0 10px;letter-spacing:-.01em}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top;font-size:13px}
+  th{background:#f5f4f0;font-weight:600;font-size:12px;color:#444}
+  .pri{font-weight:600;font-size:11.5px;padding:2px 7px;border-radius:6px;white-space:nowrap}
+  .p1{background:#fde4e2;color:#8f221d}.p2{background:#fdebd9;color:#8a4a0e}.p3{background:#e9f3ee;color:#1d6a46}
+  .note{color:var(--mute);font-size:12.5px;max-width:900px}
+  .src a{color:inherit}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-4px 0 12px}
+  .bar button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
+  .bar button.on{background:var(--add);border-color:var(--add);color:#fff}
+  .bar button.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .bar button:disabled{opacity:.45;cursor:default}
+  .bar .ed{display:none}
+  body.is-editing .bar .ed{display:inline-flex}
+  #editBtn.on{background:#fff3e8;border-color:var(--add);color:#8a4a0e}
+  #saveState{font-size:12.5px;color:var(--mute)}
+  svg.editing .mk{cursor:grab} svg.placing{cursor:crosshair}
+  #detail label{display:block;font-size:12px;color:var(--mute);margin:8px 0 0}
+  #detail input,#detail select,#detail textarea{display:block;width:100%;margin-top:3px;font:inherit;font-size:13px;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:#fff}
+  #detail .row{display:flex;gap:10px;align-items:center;margin-top:12px}
+  #detail .danger{font:inherit;font-size:13px;border:1px solid #f0c9c6;background:#fdf3f2;color:#8f221d;border-radius:8px;padding:7px 12px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="expModal"><div class="box"><div class="row"><b style="flex:1">Image ready</b><button id="expDl" class="primary">Download PNG</button><button id="expCopy">Copy</button><button id="expClose">Close</button></div><img id="expImg" alt="Plan image"><div class="meta" style="font-size:12px;color:var(--mute)">On a phone, press and hold the image to save or share it.</div></div></div>
+
+<header>
+  <h1>Outlets &amp; lighting plan</h1>
+  <div class="sub">Outlets, lights and switches spotted in your walkthrough videos, problems from the July 23 home inspection, and where new ones would help or are required under NYC code</div>
+  <div class="chips">
+    <span class="chip"><b>100 A</b> Sylvania panel in the basement</span>
+    <span class="chip red"><b>Most wiring ungrounded</b>: old BX, some cloth-insulated</span>
+    <span class="chip red"><b>No GFCI</b> in kitchen or either bath</span>
+    <span class="chip red"><b>Scorched</b> kitchen outlet</span>
+    <span class="chip"><b>0</b> exterior outlets · <b>no power</b> to garage</span>
+    <span class="chip red"><b>No ceiling lights</b> in any bedroom</span>
+    <span class="chip red"><b>Dead</b> living-room ceiling fan · <b>no bath exhaust fans</b></span>
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <div class="tabs"><div class="seg" id="layers"><button data-l="outlets" class="on">Outlets</button><button data-l="lights">Lights &amp; switches</button></div><div class="tabs" id="tabs" style="margin:0"></div></div>
+    <div class="bar">
+      <button id="editBtn">Edit map</button>
+      <button id="addBtn" class="ed">＋ Add outlet</button>
+      <button id="saveBtn" class="ed primary" disabled>Download updated page</button>
+      <button id="discardBtn" class="ed" disabled>Discard</button>
+      <button id="copyBtn" class="ed">Copy data</button>
+      <span id="saveState"></span>
+    </div>
+    <div class="planwrap"><svg id="plan"></svg></div>
+    <div class="legend" id="legend"></div>
+    <div id="hidBar"></div>
+    <div class="expbar"><button id="expBtn">⤓ Save as image</button><span class="meta">A clean picture of this floor with only what's showing, to text or email.</span></div>
+  </div>
+  <aside>
+    <div class="card" id="detail"></div>
+    <div class="card" style="margin-top:14px">
+      <strong style="font-size:13px" id="listTitle">On this floor</strong>
+      <div class="list" id="list"></div>
+    </div>
+  </aside>
+</main>
+
+<section class="wide">
+  <h2>Work list for your electrician: outlets and wiring</h2>
+  <table id="work"><thead><tr><th style="width:90px">Priority</th><th>Item</th><th style="width:38%">Why</th></tr></thead><tbody></tbody></table>
+
+  <h2>Work list: lights</h2>
+  <table id="workL"><thead><tr><th style="width:90px">Priority</th><th>Item</th><th style="width:38%">Why</th></tr></thead><tbody></tbody></table>
+
+  <h2>How to read this</h2>
+  <p class="note">I placed outlets by stepping through your three walkthrough videos frame by frame (basement, first floor, second floor). Positions are approximate, within about 2 ft, and the videos don't show every wall: anything behind the fridge, furniture, open doors or inside closets may be missing. The purple "check" markers are spots where an outlet almost certainly exists but wasn't on camera. A plug-in outlet tester (about $15) will confirm each one and show which are ungrounded.</p>
+  <p class="note">Suggested new outlets follow the rules NYC enforces for homes. Along any wall, no point should be more than 6 ft from an outlet. Kitchen counters need GFCI outlets spaced along them. Each bath needs a GFCI outlet within 3 ft of the sink. Outdoor outlets must be GFCI and weatherproof. NYC also requires an air-conditioner outlet in living rooms, bedrooms and dining rooms. In NYC this work has to be done and filed by a licensed electrician, and they'll set exact positions after checking circuits and the panel's capacity. I'm not an electrician, so treat this as a planning map, not a wiring design.</p>
+  <p class="note">For lights: every room in a home needs at least one wall-switched light. In bedrooms and living rooms code lets a switch-controlled outlet count instead, which is why your bedrooms have a switch by the door but nothing on the ceiling. Adding ceiling lights upstairs is easier than downstairs because the attic is directly above. On the first floor the second floor is above, so new ceiling lights there are best kept to slim wafer LEDs or existing boxes. Stairs need a switch at each floor. Fixture positions are approximate, like the outlets.</p>
+  <p class="note src">Sources: walkthrough videos IMG_0734 (basement), IMG_0735 (2nd floor), IMG_0736 (1st floor); The Inspection Boys home inspection report, 2026-07-23 (Electric, Interior, Kitchen, Bathrooms and Attic sections); NYC Department of Buildings code interpretations: <a href="https://www.nyc.gov/site/buildings/codes/ecric-code-interpretations-2016.page">210.52(A) spacing</a>, <a href="https://www.nyc.gov/site/buildings/codes/ecric-code-interpretations-2003.page">exterior receptacles</a>, <a href="https://www.nyc.gov/site/buildings/codes/ecric-code-interpretations-2006.page">bathroom receptacle</a>, <a href="https://intro.nyc/0284-2002">AC receptacle amendment</a>.</p>
+</section>
+
+<script type="application/json" id="outlet-data">{"Floor 1": [{"k": "seen", "x": 2.94, "y": 19.54, "t": "Living room: porch end, right wall", "d": "Low duplex outlet beside the radiator at the sunny front end.", "s": "1st-floor video, 0:08 and 0:22", "h": "Low (about 12 in)", "id": "o1"}, {"k": "seen", "x": 14.56, "y": 14.88, "t": "Living room: right wall by the AC window", "d": "Serves the window air conditioner. It's an old two-prong outlet like most in the house; an AC wants a grounded, dedicated circuit.", "s": "1st-floor video, 0:10 and 0:24", "h": "Low", "id": "o2"}, {"k": "seen", "x": -0.1, "y": 16.37, "t": "Living room: left wall near the dining opening", "d": "A lamp and side table were plugged in here during the showing.", "s": "1st-floor video, 0:26 to 0:28", "h": "Low", "id": "o3"}, {"k": "seen", "x": 14.71, "y": 32.32, "t": "Dining: right wall between the windows", "d": "The floor lamp was plugged in here. Also usable as the dining room's AC outlet.", "s": "1st-floor video, 0:36 to 0:40", "h": "Low", "id": "o5"}, {"k": "seen", "x": 3.25, "y": 26.6, "t": "Dining: stair wall", "d": "On the wall under the stairs. A standing fan was plugged in here.", "s": "1st-floor video, 0:44 to 0:46", "h": "Low", "id": "o6"}, {"k": "fix", "x": 12.33, "y": 34.09, "t": "Kitchen: counter outlet by the side window", "d": "The only counter outlet visible, at the window end of the counter. The inspector found no GFCI anywhere in the kitchen and one kitchen outlet with scorch marks; have this one checked first. Replace it with a GFCI.", "s": "1st-floor video, 0:60; inspection p. 44", "h": "Counter (about 44 in)", "id": "o7"}, {"k": "seen", "x": 0.25, "y": 38.8, "t": "Kitchen: behind the range", "d": "The gas range's igniter is plugged in here. Within 6 ft of the sink rule doesn't apply, but GFCI-protecting the whole kitchen is simplest.", "s": "1st-floor video, 1:14", "h": "Low", "id": "o8"}, {"k": "verify", "x": 0.25, "y": 37.2, "t": "Kitchen: fridge outlet (not visible)", "d": "Hidden by the fridge. Confirm it exists and is grounded; a fridge should have its own outlet.", "s": "Not on camera", "h": "Behind fridge", "id": "o9"}, {"k": "verify", "x": 4, "y": 50.55, "t": "Bath: existing outlet (location unclear)", "d": "The inspector says the first-floor bath outlets have no GFCI, so there's at least one, but it isn't visible in the video. It may be on the light fixture or the medicine cabinet, and NYC doesn't count one there as the required bath outlet.", "s": "Inspection p. 66", "h": "\u2014", "id": "o10"}, {"k": "add", "x": 7.69, "y": 34.11, "t": "NEW: kitchen counter GFCI, left end", "d": "The 7 ft counter needs an outlet near each end. This covers the left end by the dining doorway.", "s": "Counter spacing rule", "h": "Counter (about 44 in)", "id": "o11"}, {"k": "seen", "x": 8.21, "y": 43.09, "t": "NEW: kitchen back wall", "d": "The wall between the bath door and the back window has no outlet. Good spot for a microwave cart or coffee station; a 20 A small-appliance circuit is best.", "s": "6 ft wall rule", "h": "Counter height or low", "id": "o12"}, {"k": "add", "x": 7.84, "y": 44.83, "t": "NEW: bath GFCI by the sink", "d": "Required: a GFCI outlet within 3 ft of the sink, on the wall beside the vanity, not in the light or the cabinet.", "s": "Bathroom receptacle rule", "h": "About 40 in", "id": "o13"}, {"k": "add", "x": 0.25, "y": 3, "t": "NEW: living room, porch end, left wall", "d": "The left wall runs 18 ft with only one outlet at the far end. This and the next one close the gap.", "s": "6 ft wall rule", "h": "Low", "id": "o14"}, {"k": "add", "x": 0.25, "y": 10, "t": "NEW: living room, left wall middle", "d": "Good TV or sofa wall. Consider a double-gang box for TV and low-voltage cables.", "s": "6 ft wall rule", "h": "Low", "id": "o15"}, {"k": "add", "x": 9.83, "y": 33.27, "t": "NEW: dining, back wall", "d": "The 9 ft stretch between the kitchen doorway and the right corner has no outlet. Handy for a buffet or sideboard.", "s": "6 ft wall rule", "h": "Low", "id": "o16"}, {"k": "add", "x": 4.4, "y": -0.75, "t": "NEW: outside, front by the door", "d": "There are no outdoor outlets at all. Add a weatherproof GFCI at the front for holiday lights and tools.", "s": "Exterior GFCI rule", "h": "About 18 in above stoop", "out": true, "id": "o17"}, {"k": "seen", "x": 12.11, "y": 43.3, "t": "NEW: outside, driveway side near the back", "d": "Weatherproof GFCI facing the driveway for washing, tools or a future EV charger cord. An actual EV charger would need its own circuit and likely a bigger service.", "s": "Exterior GFCI rule", "h": "About 18 in", "out": true, "id": "o18"}, {"id": "omwzk747k", "k": "seen", "x": 14.65, "y": 9.24, "t": "New outlet", "d": "", "s": "Added by Sett", "h": "Low"}], "Floor 2": [{"k": "seen", "x": 14.9, "y": 8.42, "t": "Primary: right wall by the bay", "d": "Low outlet on the wall just right of the three front windows.", "s": "2nd-floor video, 0:14 to 0:18", "h": "Low", "id": "o19"}, {"k": "seen", "x": 1.07, "y": 6.93, "t": "Primary: left wall", "d": "Seen near the corner from across the room. Position approximate.", "s": "2nd-floor video, 0:27 to 0:30", "h": "Low", "id": "o20"}, {"k": "seen", "x": 7.54, "y": 17.9, "t": "Primary: back wall beside the hall door", "d": "Next to the light switch by the door.", "s": "2nd-floor video, 0:32 to 0:34", "h": "Low", "id": "o22"}, {"k": "fix", "x": 6.5, "y": 31.6, "t": "Bath 2: outlet beside the door", "d": "Duplex above the wainscot just inside the door. The inspector noted no GFCI in this bath. It's also more than 3 ft from the sink, so add the new one below as well.", "s": "2nd-floor video, 1:28; inspection p. 61", "h": "About 48 in", "id": "o25"}, {"k": "seen", "x": 6.58, "y": 23.75, "t": "Bedroom 2: left of the door", "d": "Low outlet just left of the door frame.", "s": "2nd-floor video, 1:50", "h": "Low", "id": "o26"}, {"k": "seen", "x": 13.87, "y": 27.51, "t": "Bedroom 2: right wall", "d": "Position approximate.", "s": "2nd-floor video, 1:42", "h": "Low", "id": "o28"}, {"k": "seen", "x": 8.42, "y": 43.13, "t": "Rear bedroom: back wall between windows", "d": "Low outlet under and between the two back windows.", "s": "2nd-floor video, 0:44 to 0:46", "h": "Low", "id": "o29"}, {"k": "add", "x": 15.06, "y": 38.34, "t": "Rear bedroom: right wall", "d": "Position approximate.", "s": "2nd-floor video, 0:46 to 0:48", "h": "Low", "id": "o30"}, {"k": "seen", "x": 10, "y": 34.05, "t": "Rear bedroom: front wall", "d": "Position approximate.", "s": "2nd-floor video, 0:50 to 0:54", "h": "Low", "id": "o31"}, {"k": "add", "x": 8.95, "y": 33.25, "t": "NEW: Bath 2 GFCI by the sink", "d": "Required GFCI outlet within 3 ft of the sink, on the wall beside the mirror. Then change the door outlet to GFCI-protected too (one GFCI can protect both).", "s": "Bathroom receptacle rule", "h": "About 40 in", "id": "o32"}, {"k": "add", "x": 3.13, "y": 41.56, "t": "NEW: rear bedroom, closet wall", "d": "The wall by the closet door has no outlet. Good for a desk or bedside.", "s": "6 ft wall rule", "h": "Low", "id": "o33"}], "Basement": [{"k": "seen", "x": 2.6, "y": 9.5, "t": "Basement: under the electric meter", "d": "The only basement outlet seen, by the panel. The Verizon Fios box is plugged in here. It's the only outlet on that wall.", "s": "Basement video, 0:45", "h": "About 36 in", "id": "o35"}, {"k": "add", "x": 14.667, "y": 34.6, "t": "NEW: laundry GFCI by the utility sink", "d": "If you'll put a washer here, it needs its own 20 A GFCI outlet; an electric dryer needs a separate 240 V circuit.", "s": "Laundry circuit", "h": "About 42 in", "id": "o36"}, {"k": "add", "x": 0.25, "y": 18, "t": "NEW: basement general GFCI, left wall", "d": "Basements need at least one GFCI outlet for tools, dehumidifier and storage.", "s": "Basement GFCI rule", "h": "About 42 in", "id": "o37"}, {"k": "add", "x": 14.667, "y": 20, "t": "NEW: basement general GFCI, right wall", "d": "Second outlet for the long basement, near the dehumidifier spot.", "s": "Convenience", "h": "About 42 in", "id": "o38"}]}</script>
+<script type="application/json" id="light-data">{"Floor 1": [{"id": "l1", "k": "have", "f": "pendant", "x": 7.46, "y": 3.2, "t": "Porch end: glass schoolhouse pendant", "d": "Single-bulb glass shade on a pull chain at the sunny front end. No wall switch was seen for it; an electrician can add one by the front door.", "s": "1st-floor video, 0:22", "h": "Ceiling"}, {"id": "l2", "k": "replace", "f": "fan", "x": 7.46, "y": 12, "t": "Living room: ceiling fan with light kit", "d": "The inspector found this fan didn't work. Replace it with a new fan or light on a fan-rated box, controlled from the wall switch by the dining opening.", "s": "1st-floor video, 0:10 to 0:28; inspection p. 29", "h": "Ceiling"}, {"id": "l3", "k": "switch", "f": "switch", "x": 4.3, "y": 19.85, "t": "Living room: wall switch by the dining opening", "d": "Existing switch next to the opening (a thermostat is on the other side).", "s": "1st-floor video, 0:26 to 0:28", "h": "About 48 in"}, {"id": "l4", "k": "have", "f": "chandelier", "x": 8.96, "y": 26.9, "t": "Dining: brass five-globe chandelier", "d": "Working and in keeping with the house. Worth keeping, maybe on a dimmer.", "s": "1st-floor video, 0:32 to 0:42", "h": "Ceiling"}, {"id": "l5", "k": "have", "f": "flush", "x": 7.46, "y": 38.6, "t": "Kitchen: round LED ceiling light", "d": "Modern round LED flush light. The inspector found no problems with the kitchen lights.", "s": "1st-floor video, 1:09; inspection p. 44", "h": "Ceiling"}, {"id": "l6", "k": "add", "f": "strip", "x": 9.4, "y": 34.4, "t": "NEW: under-cabinet LED lights", "d": "LED strips under the oak wall cabinets light the counter and sink, which the single ceiling light leaves in shadow. Wire them to a switch or use plug-in strips.", "s": "Task lighting", "h": "Under the wall cabinets"}, {"id": "l7", "k": "add", "f": "recessed", "x": 3.6, "y": 38.6, "t": "NEW (optional): slim LED recessed light, range side", "d": "Ultra-thin wafer LEDs need no can housing, so they fit under the floor above. One over the range and fridge side\u2026", "s": "Even kitchen lighting", "h": "Ceiling"}, {"id": "l8", "k": "add", "f": "recessed", "x": 11.2, "y": 38.6, "t": "NEW (optional): slim LED recessed light, window side", "d": "\u2026and one over the window side, on the same switch as the ceiling light.", "s": "Even kitchen lighting", "h": "Ceiling"}, {"id": "l9", "k": "have", "f": "flush", "x": 4.0, "y": 47.3, "t": "Bath: round LED ceiling light", "d": "Same style of LED flush light as the kitchen.", "s": "1st-floor video, 1:16", "h": "Ceiling"}, {"id": "l10", "k": "add", "f": "exhaust", "x": 6.5, "y": 45.2, "t": "NEW: bath exhaust fan with light", "d": "The inspector noted no exhaust fan. A fan-light combo ducted outside clears moisture; put it on its own switch or a timer.", "s": "Inspection p. 67", "h": "Ceiling"}, {"id": "l11", "k": "newswitch", "f": "switch", "x": 3.3, "y": 21.4, "t": "NEW: 3-way switch at the bottom of the stairs", "d": "Stairs with six or more steps should have a light switch at both the bottom and the top. This one would control the upstairs hall light.", "s": "Stair lighting rule", "h": "About 48 in"}, {"id": "l12", "k": "newswitch", "f": "switch", "x": 1.35, "y": 34.0, "t": "NEW: basement stair light switch", "d": "A switch at the kitchen door for a light over the basement stairs, so you're not walking down in the dark.", "s": "Stair lighting rule", "h": "About 48 in"}, {"id": "l13", "k": "verify", "f": "exterior", "x": 7.3, "y": -0.9, "t": "Front entry light (not seen)", "d": "The video doesn't show the outside of the front door. If there's no light, add one with a switch by the door.", "s": "Not on camera", "h": "About 6 ft"}, {"id": "l14", "k": "add", "f": "exterior", "x": 8.9, "y": 49.4, "t": "NEW: back door light", "d": "Light over the back door and stoop, switched inside the bath by the door.", "s": "Safety at the steps", "h": "About 6 ft"}, {"id": "l15", "k": "add", "f": "flood", "x": 15.616999999999999, "y": 30.0, "t": "NEW: driveway motion light", "d": "Motion-sensor flood on the driveway side, lighting the path to the garage.", "s": "Security", "h": "About 9 ft"}], "Floor 2": [{"id": "l16", "k": "add", "f": "fan", "x": 7.46, "y": 12.4, "t": "NEW: primary bedroom ceiling light or fan", "d": "There's no ceiling light. The attic directly above makes this one of the easier jobs: the electrician can drop a fan-rated box in from the attic.", "s": "No ceiling fixture in video", "h": "Ceiling"}, {"id": "l17", "k": "switch", "f": "switch", "x": 6.0, "y": 17.95, "t": "Primary: wall switch by the door", "d": "Most likely controls one of the outlets (a switched outlet is how older houses met the lighting rule). It can be re-fed to the new ceiling light.", "s": "2nd-floor video, 0:32 to 0:34", "h": "About 48 in"}, {"id": "l18", "k": "add", "f": "flush", "x": 10.58, "y": 23.25, "t": "NEW: bedroom 2 ceiling light", "d": "No ceiling light. Feed it from the attic and connect it to the switch by the door.", "s": "No ceiling fixture in video", "h": "Ceiling"}, {"id": "l19", "k": "verify", "f": "switch", "x": 6.5, "y": 25.2, "t": "Bedroom 2: switch with unknown function", "d": "The inspector couldn't tell what this switch controls. Have the electrician trace it, then use it for the new ceiling light.", "s": "Inspection p. 33", "h": "About 48 in"}, {"id": "l20", "k": "add", "f": "flush", "x": 8.9, "y": 38.6, "t": "NEW: rear bedroom ceiling light", "d": "No ceiling light. Feed it from the attic and connect it to the switch by the door.", "s": "No ceiling fixture in video", "h": "Ceiling"}, {"id": "l21", "k": "switch", "f": "switch", "x": 5.9, "y": 34.05, "t": "Rear bedroom: wall switch by the door", "d": "Likely controls an outlet today. Can be re-fed to the new ceiling light.", "s": "2nd-floor video, 0:42 to 0:44", "h": "About 48 in"}, {"id": "l22", "k": "have", "f": "flush", "x": 4.37, "y": 21.5, "t": "Hall: ceiling globe", "d": "Globe light on the hall ceiling near the top of the stairs.", "s": "2nd-floor video, 1:10", "h": "Ceiling"}, {"id": "l23", "k": "replace", "f": "sconce", "x": 5.7, "y": 32.4, "t": "Hall: brass wall sconce, bare bulb", "d": "Exposed bulb near the bath and rear bedroom doors. Replace it with a shaded sconce or a second ceiling light.", "s": "2nd-floor video, 0:40 to 0:42", "h": "About 6 ft"}, {"id": "l24", "k": "have", "f": "flush", "x": 10.6, "y": 30.9, "t": "Bath 2: ceiling globe", "d": "White globe on the ceiling.", "s": "2nd-floor video, 1:15", "h": "Ceiling"}, {"id": "l25", "k": "add", "f": "exhaust", "x": 8.4, "y": 29.4, "t": "NEW: bath 2 exhaust fan", "d": "No exhaust fan (inspection). Easy to vent through the attic above.", "s": "Inspection p. 61", "h": "Ceiling"}, {"id": "l26", "k": "add", "f": "sconce", "x": 8.95, "y": 33.25, "t": "NEW: vanity light over the mirror", "d": "Light over the mirror for shaving and makeup; the ceiling globe is behind you at the sink.", "s": "Task lighting", "h": "About 6 ft 6 in"}, {"id": "l27", "k": "add", "f": "flush", "x": 1.27, "y": 39.7, "t": "NEW (optional): closet light", "d": "Small LED light inside the deep closet in the rear bedroom.", "s": "Convenience", "h": "Ceiling"}], "Basement": [{"id": "l28", "k": "have", "f": "panel", "x": 7.5, "y": 14.0, "t": "Basement: LED panel light (front)", "d": "Flat LED panel between the joists.", "s": "Basement video, 0:06 to 0:10", "h": "Ceiling"}, {"id": "l29", "k": "have", "f": "panel", "x": 7.5, "y": 26.0, "t": "Basement: LED panel light (middle)", "d": "Flat LED panel between the joists.", "s": "Basement video, 0:08 to 0:10", "h": "Ceiling"}, {"id": "l30", "k": "have", "f": "panel", "x": 7.5, "y": 38.0, "t": "Basement: LED panel light (back)", "d": "Flat LED panel near the boiler end.", "s": "Basement video, 0:08", "h": "Ceiling"}, {"id": "l31", "k": "replace", "f": "bulb", "x": 13.317, "y": 16.6, "t": "Basement: bare-bulb porcelain fixture", "d": "Two exposed bulbs by the front window. Swap for an LED fixture or add a cage.", "s": "Basement video, 0:06", "h": "Ceiling"}, {"id": "l32", "k": "add", "f": "flush", "x": 1.35, "y": 29.0, "t": "NEW: light over the basement stairs", "d": "Lights the steel stairs, switched from the kitchen door.", "s": "Stair lighting rule", "h": "Ceiling"}, {"id": "l33", "k": "add", "f": "flush", "x": 4.0, "y": 47.3, "t": "NEW: light in the back basement room", "d": "The small room under the bath had no light in the video.", "s": "Not seen in video", "h": "Ceiling"}]}</script>
+<script>
+(() => {
+const SRC = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;   // pristine copy of this page, taken before anything renders
+const W = 14.917, EXT = 0.5;
+// floor plans (feet) — same CubiCasa dimensions as the 3D walkthrough
+const PLANS = {
+  "Floor 1": {
+    blocks: [[-EXT, W + EXT, -EXT, 43.917], [-EXT, 8.5, 43.417, 51.25]],
+    rooms: { "Living room": [0, W, 0, 20.0], "Dining": [3.0, W, 20.375, 33.458], "": [0, 3.0, 20.375, 25.0], "Stairs": [0, 2.7, 25.0, 33.458], "Kitchen": [0, W, 33.833, 43.417], "Bath": [0, 8.0, 43.917, 50.75] },
+    doors: [[5.8, 8.8, -EXT, 0], [4.8, 10.6, 20.0, 20.375], [3.1, 5.8, 33.458, 33.833], [0.1, 2.6, 33.458, 33.833], [2.8, 5.0, 43.417, 43.917], [8.0, 8.5, 47.6, 50.2]],
+    windows: [["y", -EXT, 0.4, 5.2], ["y", -EXT, 9.4, 14.5], ["x", W, 3.9, 7.8], ["x", W, 16.3, 19.3], ["x", W, 24.2, 27.0], ["x", W, 28.0, 31.0], ["x", W, 35.2, 39.0], ["x", -EXT, 3.6, 7.1], ["y", 43.417, 9.2, 11.6], ["y", 50.75, 2.8, 4.6]],
+    fixtures: [[5.9, 12.9, 33.833, 35.95, "counter"], [12.9, W, 33.833, 35.833, "pantry"], [0, 2.4, 36.0, 38.6, "fridge"], [0, 2.3, 39.0, 41.5, "range"], [12.6, W, 41.4, 43.4, "cabinet"], [0, 2.3, 46.2, 50.75, "tub"], [0.1, 2.1, 44.0, 45.8, "wc"], [2.4, 4.5, 48.8, 50.75, "sink"], [5.2, 8.0, 46.9, 50.75, "steps"], [8.3, 10.9, 34.15, 35.55, "sinkbowl"]],
+    stairs: [[0, 2.7, 21.6, 31.4]],
+  },
+  "Floor 2": {
+    blocks: [[-EXT, W + EXT, 6.292, 43.917], [1.6, 13.3, 5.292, 6.792]],
+    rooms: { "Primary bedroom": [0, W, 6.792, 18.125], "": [2.1, 12.8, 5.792, 6.792], "cl": [0, 2.4, 18.5, 19.6], "ln": [0, 2.4, 19.95, 22.3], "Hall": [2.9, 5.833, 18.5, 33.458], " ": [0, 2.9, 22.6, 33.458], "Bedroom 2": [6.25, W, 18.5, 28.0], "Bath 2": [6.25, W, 28.375, 33.458], "Rear bedroom": [2.917, W, 33.833, 43.417], "cA": [0, 2.542, 36.0, 43.417], "cB": [0, 2.542, 33.833, 35.6] },
+    doors: [[3.2, 5.6, 18.125, 18.5], [0.3, 2.1, 18.125, 18.5], [2.4, 2.9, 20.3, 22.0], [5.833, 6.25, 25.0, 27.5], [5.833, 6.25, 28.7, 30.9], [3.2, 5.6, 33.458, 33.833], [0.3, 2.2, 33.458, 33.833], [2.542, 2.917, 38.6, 40.8]],
+    windows: [["y", 5.292, 3.0, 5.6], ["y", 5.292, 6.1, 8.7], ["y", 5.292, 9.2, 11.8], ["x", W, 22.0, 24.5], ["x", W, 28.6, 30.6], ["x", -EXT, 29.0, 31.5], ["y", 43.417, 3.0, 5.8], ["y", 43.417, 9.5, 12.6]],
+    fixtures: [[6.4, 7.9, 31.4, 33.4, "wc"], [8.0, 9.9, 31.6, 33.4, "sink"], [10.3, W, 31.0, 33.4, "tub"]],
+    stairs: [[0, 2.8, 22.6, 31.4]],
+  },
+  "Basement": {
+    blocks: [[-EXT, W + EXT, 8.75, 43.917], [-EXT, 8.5, 43.417, 51.25]],
+    rooms: { "Basement": [0, W, 9.25, 43.417], "Room": [0, 8, 43.917, 50.75] },
+    doors: [[4.0, 6.9, 43.417, 43.917]],
+    windows: [["x", W, 30.3, 33.2], ["x", W, 15.2, 18.1], ["y", 43.417, 10.7, 13.2]],
+    fixtures: [[0.8, 3.6, 40.2, 42.6, "boiler"], [0.4, 2.2, 37.6, 39.4, "water heater"], [12.0, 13.9, 32.3, 34.2, "laundry sink"]],
+    stairs: [[0.1, 2.6, 24.4, 33.458]],
+    panel: [5.2, 9.7],
+  },
+};
+
+// outlets live in the JSON block above; Save rewrites that block and republishes the page
+const SAVED_P = JSON.parse(document.getElementById("outlet-data").textContent);
+const SAVED_L = JSON.parse((document.getElementById("light-data") || { textContent: "{}" }).textContent);
+let P = JSON.parse(JSON.stringify(SAVED_P)), LT = JSON.parse(JSON.stringify(SAVED_L));
+const WORK = [
+  ["p1", "Have the scorched kitchen outlet replaced and its circuit checked", "The inspector found scorch marks on a kitchen outlet, a sign of overheating and a fire risk."],
+  ["p1", "Fix the improperly terminated wires in the panel", "Flagged by the inspector. Usually a small job, done the same visit."],
+  ["p1", "Have the attic wiring checked", "The inspector says wiring in the attic looked amateur and couldn't confirm whether it's live."],
+  ["p1", "GFCI protection in the kitchen and both baths", "None of these outlets have it today. A GFCI outlet at the first one on each circuit protects the rest."],
+  ["p2", "Deal with the ungrounded two-prong outlets", "Most of the house runs on old BX cable, some with cloth insulation. Options are rewiring with a ground (best, especially for computers and AC units) or GFCI protection labelled \"No equipment ground\", which code allows as a stopgap."],
+  ["p2", "Add the required outlets: bath GFCIs by the sinks, kitchen counter outlets, outdoor GFCIs", "These are the gaps marked orange on the plans. They're required for any new work and make day-to-day life easier."],
+  ["p2", "Grounded AC outlets in the living room, dining room and bedrooms", "NYC requires an AC outlet in these rooms. Window units on ungrounded old wiring are a common overload point."],
+  ["p3", "Ask for a load calculation on the 100 A service", "Fine for today, but adding central AC, an electric dryer, induction cooking or an EV charger would likely need a 200 A upgrade. Plan that before adding circuits."],
+  ["p3", "Run power to the garage", "The garage has no electricity. It needs a buried feeder from the house; worth doing at the same time as the driveway-side outdoor outlet."],
+  ["p3", "Bath exhaust fans and the dead living-room ceiling fan", "Neither bath has an exhaust fan (inspection), and the living-room fan didn't work. Both are easy to add while an electrician is there."],
+];
+
+const WORK_L = [
+  ["p1", "Replace or repair the dead living-room ceiling fan", "Inoperable at the inspection. Check the switch and the wiring at the box before buying a new fan; it needs a fan-rated box."],
+  ["p2", "Ceiling lights in all three bedrooms", "None of the bedrooms has one. The attic sits right above, so the electrician can set fan-rated boxes from above and re-feed the existing wall switch by each door, with little wall or ceiling patching."],
+  ["p2", "Trace the mystery switch in bedroom 2", "The inspector couldn't tell what it controls. Sorting it out first makes it the switch for the new ceiling light."],
+  ["p2", "Exhaust fans in both baths", "Neither has one. The upstairs fan vents easily through the attic; the first-floor one goes through the back wall of the extension."],
+  ["p2", "3-way switches for the stairs, and a light over the basement stairs", "A switch at the bottom and top of the main stairs, and one at the kitchen door for the basement steps."],
+  ["p3", "Kitchen task lighting", "Under-cabinet LEDs over the counter and sink, plus two optional wafer LEDs on the ceiling light's switch."],
+  ["p3", "Outside lights: front entry, back door, driveway", "The back door and the path to the garage are dark today. A motion light on the driveway side covers both."],
+  ["p3", "Swap the bare-bulb fixtures", "The hall sconce upstairs and the porcelain fixture in the basement. Cheap upgrades while the electrician is there."],
+];
+const LAYERS = {
+  outlets: {
+    col: { seen: "var(--seen)", fix: "var(--fix)", verify: "var(--verify)", add: "var(--add)" },
+    tag: { seen: "Existing", fix: "Existing — needs fixing", verify: "Check this", add: "Suggested new" },
+    legend: [["seen", "Existing outlet (seen in video)"], ["fix", "Existing, needs fixing (GFCI / damage)"], ["verify", "Probably there, not visible, so check it"], ["add", "Suggested new outlet"]],
+    noun: "outlet",
+  },
+  lights: {
+    col: { have: "var(--seen)", replace: "var(--fix)", verify: "var(--verify)", add: "var(--add)", switch: "#5d6470", newswitch: "var(--add)" },
+    tag: { have: "Existing light", replace: "Existing — replace", verify: "Check this", add: "Suggested new light", switch: "Existing switch", newswitch: "Suggested new switch" },
+    legend: [["have", "Existing light"], ["replace", "Existing light, replace or repair"], ["verify", "Not visible, so check it"], ["add", "Suggested new light"], ["switch", "Existing wall switch"], ["newswitch", "Suggested new switch"]],
+    noun: "light",
+  },
+};
+const FIX = { ceiling: "Ceiling light", flush: "Flush ceiling light", pendant: "Pendant", fan: "Ceiling fan / light", chandelier: "Chandelier", sconce: "Wall sconce", recessed: "Recessed light", strip: "Under-cabinet strip", exhaust: "Exhaust fan + light", exterior: "Outdoor light", flood: "Motion flood light", panel: "LED panel", bulb: "Bare-bulb fixture", switch: "Wall switch" };
+const S = 15.5, OX = 2.8, OY = 2.2;
+const X = y => (y + OX) * S, Y = x => (x + OY) * S;           // front of the house on the left, left side on top
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const svg = document.getElementById("plan");
+// temporary hiding, for screenshots: never saved, cleared on reload
+const HID = new WeakSet(), HK = new Set(); let showOther = true, showPanel = true;
+const isHid = (it, lay = layer) => HID.has(it) || HK.has(lay + ":" + it.k);
+function hiddenCount() { let n = 0; for (const lay of ["outlets", "lights"]) for (const it of ((lay === "outlets" ? P : LT)[floor] || [])) if (isHid(it, lay)) n++; return n; }
+function showAll() { HK.clear(); for (const lay of [P, LT]) for (const f of Object.values(lay)) for (const it of f) HID.delete(it); showOther = true; showPanel = true; draw(); showDetail(); }
+let floor = "Floor 1", layer = "outlets", sel = null, editing = false, placing = false, dirty = false, art = null;
+const $ = id => document.getElementById(id);
+const DATA = () => layer === "outlets" ? P : LT;
+const items = () => (DATA()[floor] = DATA()[floor] || []);
+const isSwitch = it => it.k === "switch" || it.k === "newswitch";
+
+function glyph(it) {
+  if (layer === "outlets") {
+    if (it.k === "add") return `<path d="M-4.5 0H4.5M0 -4.5V4.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>`;
+    if (it.k === "verify") return `<text y="4" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">?</text>`;
+    return `<rect x="-4" y="-4.2" width="2" height="5" rx="1" fill="#fff"/><rect x="2" y="-4.2" width="2" height="5" rx="1" fill="#fff"/><circle cy="3.6" r="1.4" fill="#fff"/>`;
+  }
+  if (isSwitch(it)) return `<rect x="-2" y="-5" width="4" height="10" rx="2" fill="#fff"/><circle cy="-2.2" r="1.6" fill="${LAYERS.lights.col[it.k]}"/>`;
+  if (it.k === "verify") return `<text y="4" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">?</text>`;
+  let g = `<circle r="3.6" fill="#fff"/>`;                                       // bulb with rays
+  for (let a = 0; a < 8; a++) { const c = Math.cos(a * Math.PI / 4), s = Math.sin(a * Math.PI / 4); g += `<line x1="${c * 5.4}" y1="${s * 5.4}" x2="${c * 7}" y2="${s * 7}" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>`; }
+  return it.k === "add" ? g + `<path d="M-1.8 0H1.8M0 -1.8V1.8" stroke="${LAYERS.lights.col.add}" stroke-width="1.4"/>` : g;
+}
+
+const EYE = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
+const EYE_OFF = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.9 8.4 2 12 2 12s3.6 7 10 7a9.9 9.9 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>`;
+// export the current plan (only visible markers) as a PNG with a title and legend
+async function exportPNG() {
+  const Lc = LAYERS[layer], vb = svg.viewBox.baseVal, scale = 2, pad = 0, head = 56, foot = 70;
+  const W0 = vb.width, H0 = vb.height, wall = getComputedStyle(document.documentElement).getPropertyValue("--wall").trim() || "#3a3d42";
+  const vis = items().filter(it => !isHid(it)), kinds = Lc.legend.filter(([k]) => vis.some(it => it.k === k));
+  let leg = "", lx = 16;
+  for (const [k, label] of kinds) { const n = vis.filter(it => it.k === k).length, t = `${label} (${n})`, sq = layer === "lights" && (k === "switch" || k === "newswitch");
+    leg += sq ? `<rect x="${lx}" y="${H0 + head + 22}" width="14" height="14" rx="3" fill="${Lc.col[k]}"/>` : `<circle cx="${lx + 7}" cy="${H0 + head + 29}" r="7" fill="${Lc.col[k]}"/>`;
+    leg += `<text x="${lx + 20}" y="${H0 + head + 34}" font-size="13" fill="#2c2f33">${esc(t)}</text>`; lx += 34 + t.length * 6.6; }
+  const cs = getComputedStyle(document.documentElement), rv = t => t.replace(/var\((--[\w-]+)\)/g, (m, v) => cs.getPropertyValue(v).trim() || "#888");
+  const inner = rv(svg.innerHTML.replace(/var\(--wall\)/g, wall));
+  const title = `${floor} · ${layer === "outlets" ? "Outlets" : "Lights & switches"}`;
+  leg = rv(leg);
+  const xml = `<svg xmlns="http://www.w3.org/2000/svg" width="${W0 * scale}" height="${(H0 + head + foot) * scale}" viewBox="0 0 ${W0} ${H0 + head + foot}">
+    <rect width="100%" height="100%" fill="#fff"/><text x="16" y="30" font-family="Inter,Helvetica,Arial,sans-serif" font-size="19" font-weight="700" fill="#1c1e21">${esc(title)}</text>
+    <text x="16" y="48" font-family="Inter,Helvetica,Arial,sans-serif" font-size="12" fill="#6b7078">Front of house on the left. Positions approximate (±2 ft); numbers match the list.</text>
+    <g transform="translate(0,${head})" font-family="Inter,Helvetica,Arial,sans-serif">${inner}</g><g font-family="Inter,Helvetica,Arial,sans-serif">${leg}</g></svg>`;
+  const img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+  await img.decode();
+  const c = document.createElement("canvas"); c.width = W0 * scale; c.height = (H0 + head + foot) * scale; c.getContext("2d").drawImage(img, 0, 0);
+  const url = c.toDataURL("image/png"), fname = `house-${floor.replace(/ /g, "").toLowerCase()}-${layer}.png`;
+  $("expImg").src = url; $("expModal").style.display = "flex";
+  $("expDl").textContent = "Download PNG";
+  $("expDl").onclick = () => { const a = document.createElement("a"); a.href = url; a.download = fname; a.click(); };
+  $("expCopy").onclick = async () => { try { const b = await (await fetch(url)).blob(); await navigator.clipboard.write([new ClipboardItem({ "image/png": b })]); $("expCopy").textContent = "Copied"; } catch { $("expCopy").textContent = "Copy blocked: use Download"; } };
+}
+function draw() {
+  const pl = PLANS[floor], list = items(), Lc = LAYERS[layer];
+  const wdt = X(51.25 + 1.6), hgt = Y(W + EXT + 1.9);
+  svg.setAttribute("viewBox", `0 0 ${wdt} ${hgt}`); svg.style.width = "100%"; svg.style.minWidth = "640px"; svg.style.height = "auto";
+  svg.classList.toggle("placing", placing); svg.classList.toggle("editing", editing);
+  let h = `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#cfcac0" stroke-width="2"/></pattern></defs>`;
+  h += `<rect x="0" y="0" width="${wdt}" height="${hgt}" fill="transparent"/>`;
+  h += `<text x="${X(-1.8)}" y="${Y(W / 2)}" font-size="11" fill="#8a8f96" text-anchor="middle" transform="rotate(-90 ${X(-1.8)} ${Y(W / 2)})" letter-spacing="1.5">FRONT · STREET</text>`;
+  h += `<text x="${X(51.25 + 0.9)}" y="${Y(W / 2)}" font-size="11" fill="#8a8f96" text-anchor="middle" transform="rotate(90 ${X(51.25 + 0.9)} ${Y(W / 2)})" letter-spacing="1.5">BACK · YARD</text>`;
+  h += `<text x="${X(24)}" y="${Y(-1.25)}" font-size="10.5" fill="#8a8f96" text-anchor="middle" letter-spacing="1">LEFT SIDE (NEIGHBOUR)</text>`;
+  h += `<text x="${X(24)}" y="${Y(W + EXT + 1.5)}" font-size="10.5" fill="#8a8f96" text-anchor="middle" letter-spacing="1">RIGHT SIDE (DRIVEWAY)</text>`;
+  for (const b of pl.blocks) h += `<rect x="${X(b[2])}" y="${Y(b[0])}" width="${(b[3] - b[2]) * S}" height="${(b[1] - b[0]) * S}" fill="var(--wall)"/>`;
+  for (const [n, r] of Object.entries(pl.rooms)) h += `<rect x="${X(r[2])}" y="${Y(r[0])}" width="${(r[3] - r[2]) * S}" height="${(r[1] - r[0]) * S}" fill="${floor === "Basement" ? "#f1f0ec" : "#fff"}"/>`;
+  for (const d of pl.doors) h += `<rect x="${X(d[2]) - 0.5}" y="${Y(d[0]) - 0.5}" width="${(d[3] - d[2]) * S + 1}" height="${(d[1] - d[0]) * S + 1}" fill="#fff"/>`;
+  for (const w of pl.windows) {
+    const [ax, at, a, b] = w;
+    h += ax === "x" ? `<rect x="${X(a)}" y="${Y(at)}" width="${(b - a) * S}" height="${EXT * S}" fill="#cfe3f1" stroke="#7fa8c6" stroke-width="1"/>`
+                    : `<rect x="${X(at)}" y="${Y(a)}" width="${EXT * S}" height="${(b - a) * S}" fill="#cfe3f1" stroke="#7fa8c6" stroke-width="1"/>`;
+  }
+  for (const s of pl.stairs || []) {
+    h += `<rect x="${X(s[2])}" y="${Y(s[0])}" width="${(s[3] - s[2]) * S}" height="${(s[1] - s[0]) * S}" fill="url(#hatch)" stroke="#bdb7ab"/>`;
+    h += `<text x="${X((s[2] + s[3]) / 2)}" y="${Y((s[0] + s[1]) / 2) + 4}" font-size="10" fill="#8a8478" text-anchor="middle">stairs ${floor === "Basement" ? "up" : floor === "Floor 1" ? "up →" : "down"}</text>`;
+  }
+  for (const f of pl.fixtures || []) {
+    const [x0, x1, y0, y1, n] = f;
+    h += `<rect x="${X(y0)}" y="${Y(x0)}" width="${(y1 - y0) * S}" height="${(x1 - x0) * S}" fill="${n === "steps" ? "url(#hatch)" : "#ecebe6"}" stroke="#c9c5bb" rx="${/tub|wc|sink/.test(n) ? 4 : 1}"/>`;
+    if ((y1 - y0) * S > 34 && (x1 - x0) * S > 14) h += `<text x="${X((y0 + y1) / 2)}" y="${Y((x0 + x1) / 2) + 3.5}" font-size="9" fill="#8a8478" text-anchor="middle">${n === "steps" ? "steps ↓ to back door" : n}</text>`;
+  }
+  for (const [n, r] of Object.entries(pl.rooms)) {
+    if (!n.trim() || n.length < 3 || n === "Stairs") continue;
+    const cx = X((r[2] + r[3]) / 2), cy = Y((r[0] + r[1]) / 2);
+    h += `<text x="${cx}" y="${cy - 2}" font-size="13" font-weight="600" fill="#2c2f33" text-anchor="middle" opacity="${layer === "lights" ? 0.55 : 1}">${n}</text><text x="${cx}" y="${cy + 13}" font-size="10.5" fill="#8a8f96" text-anchor="middle" opacity="${layer === "lights" ? 0.55 : 1}">${fmt(r[1] - r[0])} × ${fmt(r[3] - r[2])}</text>`;
+  }
+  if (pl.panel && showPanel) h += `<g transform="translate(${X(pl.panel[1])},${Y(pl.panel[0])})"><rect x="-9" y="-9" width="18" height="18" transform="rotate(45)" fill="#2c2f33"/><text x="14" y="4" font-size="11" font-weight="600" fill="#2c2f33">Panel 100 A + meters</text></g>`;
+  // the other layer, faint, for context
+  const other = layer === "outlets" ? (LT[floor] || []) : (P[floor] || []);
+  if (showOther) for (const o of other) if (!isHid(o, layer === "outlets" ? "lights" : "outlets")) h += `<circle cx="${X(o.y)}" cy="${Y(o.x)}" r="${layer === "outlets" ? 4 : 3.2}" fill="none" stroke="#9aa0a8" stroke-width="1.3" opacity="0.6"/>`;
+  list.forEach((it, i) => {
+    if (isHid(it)) return;
+    const c = Lc.col[it.k] || "#888", cx = X(it.y), cy = Y(it.x), sw = layer === "lights" && isSwitch(it);
+    h += `<g class="mk${sel === i ? " sel" : ""}" data-i="${i}" transform="translate(${cx},${cy})">`;
+    h += `<circle r="16" fill="transparent"/>`;
+    if (layer === "lights" && !sw && it.k !== "verify") h += `<circle r="17" fill="${c}" opacity="0.13"/>`;
+    h += sw ? `<rect class="b" x="-8" y="-9" width="16" height="18" rx="4" fill="${c}" stroke="#fff" stroke-width="2"/>` : `<circle class="b" r="10" fill="${c}" stroke="#fff" stroke-width="2"/>`;
+    h += glyph(it) + `<text x="0" y="-14" font-size="10" font-weight="700" fill="${c}" text-anchor="middle">${i + 1}</text></g>`;
+  });
+  svg.innerHTML = h;
+  // legend + list
+  const cnt = k => list.filter(it => it.k === k).length;
+  $("legend").innerHTML = `<span class="lh">Click to show or hide:</span>` + Lc.legend.map(([k, label]) => `<button class="lg${HK.has(layer + ":" + k) ? " off" : ""}" data-k="${k}"><i class="dot${layer === "lights" && (k === "switch" || k === "newswitch") ? " sq" : ""}" style="background:${Lc.col[k]}"></i>${label} <small>${cnt(k)}</small></button>`).join("")
+    + (pl.panel ? `<button class="lg${showPanel ? "" : " off"}" data-k="_panel">◆ Panel</button>` : "")
+    + `<button class="lg${showOther ? "" : " off"}" data-k="_other"><i class="ring"></i>${layer === "outlets" ? "Lights, faint" : "Outlets, faint"}</button>`;
+  $("legend").querySelectorAll(".lg").forEach(b => b.onclick = () => { const k = b.dataset.k; if (k === "_panel") showPanel = !showPanel; else if (k === "_other") showOther = !showOther; else { const key = layer + ":" + k; HK.has(key) ? HK.delete(key) : HK.add(key); } draw(); });
+  const hc = hiddenCount();
+  $("hidBar").innerHTML = hc || !showOther || !showPanel ? `<span>${hc ? `${hc} hidden on this floor` : "Some layers hidden"}. Only on your screen; nothing is saved.</span><button id="showAll">Show all</button>` : "";
+  if ($("showAll")) $("showAll").onclick = showAll;
+  const el = $("list");
+  el.innerHTML = list.map((it, i) => `<div class="li${sel === i ? " sel" : ""}${isHid(it) ? " hid" : ""}" data-i="${i}"><span class="n${layer === "lights" && isSwitch(it) ? " sq" : ""}" style="background:${Lc.col[it.k] || "#888"}">${i + 1}</span><span class="t">${esc(it.t)}<small>${Lc.tag[it.k] || ""}${layer === "lights" && it.f && !isSwitch(it) ? " · " + (FIX[it.f] || it.f) : ""}</small></span><button class="eye" data-h="${i}" title="${isHid(it) ? "Show on the plan" : "Hide on the plan"}">${isHid(it) ? EYE_OFF : EYE}</button></div>`).join("") || `<p class="meta">Nothing on this floor yet.</p>`;
+  el.querySelectorAll(".li").forEach(e => e.addEventListener("click", () => pick(+e.dataset.i)));
+  el.querySelectorAll(".eye").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); const it = list[+b.dataset.h]; if (HK.has(layer + ":" + it.k)) { HK.delete(layer + ":" + it.k); list.forEach(o => { if (o.k === it.k && o !== it) HID.add(o); }); } else HID.has(it) ? HID.delete(it) : HID.add(it); draw(); }));
+  $("listTitle").textContent = layer === "outlets" ? "Outlets on this floor" : "Lights and switches on this floor";
+}
+function fmt(f) { let ft = Math.floor(f), inch = Math.round((f - ft) * 12); if (inch === 12) { ft++; inch = 0; } return inch ? `${ft}′${inch}″` : `${ft}′`; }
+
+function showDetail() {
+  const d = $("detail"), Lc = LAYERS[layer], noun = Lc.noun;
+  if (sel == null || !items()[sel]) {
+    d.innerHTML = editing
+      ? `<h3>Editing the ${noun}s</h3><p class="meta">Drag any marker to move it. Click one to change its type or notes, or delete it. Use “Add ${layer === "lights" ? "light" : "outlet"}” and then click the plan to place a new one. Press <b>Save changes</b> when you're done.</p>`
+      : `<h3>Click any ${layer === "lights" ? "light or switch" : "outlet"}</h3><p class="meta">Each marker shows where it is, what we saw, and what to do about it. Spot a wrong one? Press <b>Edit map</b> to fix it.</p>`;
+    return;
+  }
+  const it = items()[sel], c = Lc.col[it.k] || "#888";
+  if (!editing) {
+    d.innerHTML = `<span class="tag" style="background:${c}">${Lc.tag[it.k] || ""}</span><h3>${sel + 1}. ${esc(it.t)}</h3><p>${esc(it.d)}</p><p class="meta">${layer === "lights" && it.f ? `<b>Fixture:</b> ${esc(FIX[it.f] || it.f)}<br>` : ""}<b>${layer === "lights" ? "Mounting" : "Height"}:</b> ${esc(it.h)}<br><b>Source:</b> ${esc(it.s)}</p>`;
+    return;
+  }
+  d.innerHTML = `<h3>${layer === "lights" ? "Item" : "Outlet"} ${sel + 1}</h3>
+    <label>Type<select id="fK">${Object.entries(Lc.tag).map(([k, v]) => `<option value="${k}"${k === it.k ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+    ${layer === "lights" ? `<label>Fixture<select id="fF">${Object.entries(FIX).map(([k, v]) => `<option value="${k}"${k === it.f ? " selected" : ""}>${v}</option>`).join("")}</select></label>` : ""}
+    <label>Name<input id="fT" value="${esc(it.t)}"></label>
+    <label>${layer === "lights" ? "Mounting" : "Height"}<input id="fH" value="${esc(it.h)}"></label>
+    <label>Notes<textarea id="fD" rows="4">${esc(it.d)}</textarea></label>
+    <label>Source<input id="fS" value="${esc(it.s)}"></label>
+    <div class="row"><button id="fDel" class="danger">Delete</button><span class="meta">Tip: drag it on the plan to move it.</span></div>`;
+  const bind = (id, key) => $(id).addEventListener("input", e => { it[key] = e.target.value; markDirty(); draw(); });
+  bind("fT", "t"); bind("fH", "h"); bind("fD", "d"); bind("fS", "s");
+  $("fK").addEventListener("change", e => { it.k = e.target.value; if (layer === "lights" && isSwitch(it)) it.f = "switch"; markDirty(); draw(); showDetail(); });
+  if ($("fF")) $("fF").addEventListener("change", e => { it.f = e.target.value; markDirty(); draw(); });
+  $("fDel").addEventListener("click", () => { items().splice(sel, 1); sel = null; markDirty(); draw(); showDetail(); });
+}
+function pick(i) { sel = i; draw(); showDetail(); }
+
+// pointer: select, drag to move (edit mode), click to place (add mode)
+function toFeet(ev) {
+  const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  return { y: +(p.x / S - OX).toFixed(2), x: +(p.y / S - OY).toFixed(2) };
+}
+let drag = null;
+svg.addEventListener("pointerdown", ev => {
+  if (placing) {
+    const f = toFeet(ev);
+    items().push(layer === "outlets"
+      ? { id: "o" + Date.now().toString(36), k: "add", x: f.x, y: f.y, t: "New outlet", d: "", s: "Added by Sett", h: "Low" }
+      : { id: "l" + Date.now().toString(36), k: "add", f: "flush", x: f.x, y: f.y, t: "New light", d: "", s: "Added by Sett", h: "Ceiling" });
+    placing = false; $("addBtn").classList.remove("on"); sel = items().length - 1; markDirty(); draw(); showDetail(); return;
+  }
+  const g = ev.target.closest(".mk"); if (!g) return;
+  const i = +g.dataset.i;
+  if (!editing) { pick(i); return; }
+  drag = { i, moved: false }; svg.setPointerCapture(ev.pointerId); ev.preventDefault();
+});
+svg.addEventListener("pointermove", ev => {
+  if (!drag) return;
+  const f = toFeet(ev), it = items()[drag.i];
+  if (!drag.moved && Math.hypot(f.x - it.x, f.y - it.y) < 0.3) return;
+  drag.moved = true; it.x = f.x; it.y = f.y; sel = drag.i; markDirty(); draw();
+});
+svg.addEventListener("pointerup", () => { if (!drag) return; const i = drag.i; drag = null; pick(i); });
+
+// edit toolbar
+function markDirty() { dirty = true; status(); }
+function status(msg) {
+  const s = $("saveState");
+  s.textContent = msg || (dirty ? "Unsaved changes" : editing ? "All changes saved" : "");
+  $("saveBtn").disabled = !dirty; $("discardBtn").disabled = !dirty;
+}
+function syncAddLabel() { $("addBtn").textContent = layer === "lights" ? "＋ Add light" : "＋ Add outlet"; }
+$("editBtn").addEventListener("click", () => {
+  editing = !editing; placing = false;
+  $("editBtn").textContent = editing ? "Done editing" : "Edit map"; $("editBtn").classList.toggle("on", editing);
+  document.body.classList.toggle("is-editing", editing); $("addBtn").classList.remove("on");
+  draw(); showDetail(); status();
+});
+$("addBtn").addEventListener("click", () => { placing = !placing; $("addBtn").classList.toggle("on", placing); status(placing ? `Click the plan where the ${layer === "lights" ? "light" : "outlet"} goes` : undefined); draw(); });
+$("discardBtn").addEventListener("click", () => { P = JSON.parse(JSON.stringify(SAVED_P)); LT = JSON.parse(JSON.stringify(SAVED_L)); dirty = false; sel = null; draw(); showDetail(); status(); });
+$("saveBtn").addEventListener("click", async () => {
+  const j = o => JSON.stringify(o).replace(/</g, "\\u003c");
+  const clean = SRC.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, m => (m.includes('id="outlet-data"') || m.includes('id="light-data"') || m.includes("pristine copy of this page")) ? m : "");   // drop anything injected by the viewer
+  const html = clean
+    .replace(/(<script type="application\/json" id="outlet-data">)[\s\S]*?(<\/script>)/, (m, a, b) => a + j(P) + b)
+    .replace(/(<script type="application\/json" id="light-data">)[\s\S]*?(<\/script>)/, (m, a, b) => a + j(LT) + b);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([html], { type: "text/html" })); a.download = "index.html"; a.click();
+  dirty = false; status("Downloaded index.html. Upload it to GitHub to replace the old one.");
+});
+$("expBtn").addEventListener("click", () => { const keep = sel; sel = null; draw(); exportPNG().finally(() => { sel = keep; draw(); }); });
+$("expClose").addEventListener("click", () => { $("expModal").style.display = "none"; $("expCopy").textContent = "Copy"; });
+$("expModal").addEventListener("click", e => { if (e.target.id === "expModal") $("expClose").click(); });
+$("copyBtn").addEventListener("click", async () => { try { await navigator.clipboard.writeText(JSON.stringify({ outlets: P, lights: LT }, null, 1)); status("Copied the map data"); } catch { status("Copy was blocked by the browser"); } });
+addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+addEventListener("keydown", e => { if (editing && sel != null && (e.key === "Delete" || e.key === "Backspace") && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { items().splice(sel, 1); sel = null; markDirty(); draw(); showDetail(); } });
+
+const tabs = $("tabs");
+for (const f of ["Floor 1", "Floor 2", "Basement"]) {
+  const b = document.createElement("button"); b.textContent = f === "Floor 1" ? "1st floor" : f === "Floor 2" ? "2nd floor" : "Basement";
+  b.onclick = () => { floor = f; sel = null; placing = false; $("addBtn").classList.remove("on"); tabs.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); draw(); showDetail(); };
+  if (f === floor) b.classList.add("on"); tabs.appendChild(b);
+}
+document.querySelectorAll("#layers button").forEach(b => b.addEventListener("click", () => {
+  layer = b.dataset.l; sel = null; placing = false; $("addBtn").classList.remove("on");
+  document.querySelectorAll("#layers button").forEach(x => x.classList.toggle("on", x === b)); syncAddLabel(); draw(); showDetail(); status();
+}));
+const pri = { p1: "Safety first", p2: "Next", p3: "Plan for" };
+const row = ([p, a, b]) => `<tr><td><span class="pri ${p}">${pri[p]}</span></td><td>${a}</td><td>${b}</td></tr>`;
+document.querySelector("#work tbody").innerHTML = WORK.map(row).join("");
+document.querySelector("#workL tbody").innerHTML = WORK_L.map(row).join("");
+syncAddLabel(); draw(); showDetail(); status();
+})();
+</script>
+</body>
+</html>
