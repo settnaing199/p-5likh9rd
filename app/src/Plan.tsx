@@ -3,7 +3,7 @@
  * zoom with pinch, ctrl + scroll or the buttons. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react"
 import {
-  bounds, confine, fitText, kindName, level, newId, P, placePoint, r2,
+  bounds, confine, fitText, isFurniture, kindName, level, newId, P, placePoint, r2,
   type AddedWall, type Door, type Item, type Layout, type Point, type Rect,
 } from "./core"
 import { glyph, marker } from "./glyphs"
@@ -278,7 +278,7 @@ export function Plan({ layout, readOnly = false }: { layout: Layout; readOnly?: 
       <text className="compass" x={b.x + b.w / 2} y={b.y - 12} fontSize={8}>BACKYARD · REAR</text>
 
       <g className={dim ? "furniture faded" : "furniture"}>
-        {[...items].sort((a, c) => (c.soft ? 1 : 0) - (a.soft ? 1 : 0) || Number(a.id === sel?.id) - Number(c.id === sel?.id)).map(it => (
+        {items.filter(it => !(u.hideFurniture && isFurniture(it))).sort((a, c) => (c.soft ? 1 : 0) - (a.soft ? 1 : 0) || Number(a.id === sel?.id) - Number(c.id === sel?.id)).map(it => (
           <ItemShape key={it.id} it={it} selected={sel?.id === it.id} bad={u.mode === "furniture" && probs.has(it.id)} />
         ))}
       </g>

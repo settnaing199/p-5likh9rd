@@ -157,6 +157,11 @@ export function placePoint(L: any, p: Point, x: number, y: number): Point {
   return n
 }
 
+/** Movable furniture, as opposed to fixtures, appliances and the house itself. */
+const FURNITURE_KINDS = new Set(["bed", "desk", "sofa", "table", "rug", "chair", "round", "box"])
+const NOT_FURNITURE = new Set(["Dishwasher", "Steam boiler", "Water heater"])
+export const isFurniture = (it: Item) => FURNITURE_KINDS.has(it.kind) && !it.locked && !NOT_FURNITURE.has(it.name)
+
 export const kindName = (p: Point) =>
   (p.layer === "light" ? P.LIGHT_TYPES : P.OUTLET_TYPES)[p.f] || (p.layer === "light" ? "Light" : "Outlet")
 

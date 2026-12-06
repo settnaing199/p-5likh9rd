@@ -6,7 +6,7 @@ import { Input } from "@ui-sdk/react/input"
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control"
 import { Toast, ToastAction, ToastDescription, ToastRegion, ToastTitle, toast } from "@ui-sdk/react/toast"
 import { FloorPlanRoot } from "./agent"
-import { FLOORS, level, newId, P, type Floor, type Mode } from "./core"
+import { FLOORS, isFurniture, level, newId, P, type Floor, type Mode } from "./core"
 import { Panel } from "./Panel"
 import { Plan } from "./Plan"
 import { FileMenu, FilesPage } from "./Files"
@@ -94,6 +94,7 @@ export default function App() {
       </FloorPlanRoot>
       {issues > 0 && <p className="chip" role="status">{issues === 1 ? "1 thing needs" : `${issues} things need`} a look on this floor</p>}
       <div className="zoom">
+        <Button aria-pressed={u.hideFurniture} onClick={toggleFurniture}>{u.hideFurniture ? "Show furniture" : "Hide furniture"}</Button>
         <Button aria-label="Zoom in" onClick={() => dispatchEvent(new CustomEvent("plan-view", { detail: "in" }))}>+</Button>
         <Button aria-label="Zoom out" onClick={() => dispatchEvent(new CustomEvent("plan-view", { detail: "out" }))}>−</Button>
         <Button onClick={() => dispatchEvent(new CustomEvent("plan-view", { detail: "fit" }))}>Fit</Button>
@@ -241,3 +242,9 @@ function useKeys(layoutId: string | undefined) {
   }, [layoutId])
 }
 
+
+function toggleFurniture() {
+  const { hideFurniture, sel } = ui.get()
+  const it = sel?.type === "item" ? currentLayout()?.items.find(i => i.id === sel.id) : undefined
+  ui.set({ hideFurniture: !hideFurniture, ...(!hideFurniture && it && isFurniture(it) ? { sel: null } : {}) })
+}

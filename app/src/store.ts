@@ -44,9 +44,11 @@ export type UI = {
   /** "files" is the list of files; "file" is one open in the editor. */
   page: "files" | "file"
   layoutId: string; floor: Floor; mode: Mode; tool: Tool; sel: Selection; doorWidth: number
+  /** Leave movable furniture off the plan (fixtures stay). */
+  hideFurniture: boolean
 }
 export const ui = createStore<UI>({
-  page: "files", layoutId: "", floor: "f1", mode: "furniture", tool: "select", sel: null, doorWidth: 32,
+  page: "files", layoutId: "", floor: "f1", mode: "furniture", tool: "select", sel: null, doorWidth: 32, hideFurniture: false,
 })
 export const useUI = () => useSyncExternalStore(ui.subscribe, ui.get)
 
@@ -233,10 +235,10 @@ doc.on("update", () => {
   if (layoutsY.size && !layoutsY.has(layoutId)) ui.set({ layoutId: layouts()[0].id, sel: null, ...(page === "file" ? { page: "files" as const } : {}) })
 })
 ui.subscribe(() => {
-  const { layoutId, floor } = ui.get()
-  if (layoutId) localStorage.setItem("austin-planner:view", JSON.stringify({ layoutId, floor }))
+  const { layoutId, floor, hideFurniture } = ui.get()
+  if (layoutId) localStorage.setItem("austin-planner:view", JSON.stringify({ layoutId, floor, hideFurniture }))
 })
 try {
   const v = JSON.parse(localStorage.getItem("austin-planner:view") || "null")
-  if (v && typeof v.layoutId === "string") ui.set({ layoutId: v.layoutId, floor: isFloor(v.floor) ? v.floor : "f1" })
+  if (v && typeof v.layoutId === "string") ui.set({ layoutId: v.layoutId, floor: isFloor(v.floor) ? v.floor : "f1", hideFurniture: v.hideFurniture === true })
 } catch { /* fresh */ }
