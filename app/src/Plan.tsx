@@ -283,7 +283,7 @@ export function Plan({ layout, readOnly = false }: { layout: Layout; readOnly?: 
         ))}
       </g>
       {/* While arranging furniture, lights show as small outlines so you can work around them. */}
-      {u.mode === "furniture" && <g className="ghost-pts" aria-hidden="true">
+      {u.mode === "furniture" && !u.hideFurniture && <g className="ghost-pts" aria-hidden="true">
         {points.filter(p => p.layer === "light" && p.f !== "switch").map(p => <g key={p.id} transform={`translate(${p.x} ${p.y}) scale(${pxPerIn})`}>
           <circle r="5" />
         </g>)}
