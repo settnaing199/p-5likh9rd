@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Austin St layout planner</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#1c1e21;--mute:#6b7078;--line:#e3e1dc;--bg:#faf9f6;--card:#fff;
+    --wall:#3a3d42;--room:#fdfcf9;--accent:#2f6fd6;--bad:#c8312b;--win:#bcd9e6;color-scheme:light}
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1.45;
+    display:grid;grid-template-rows:auto 1fr;grid-template-columns:minmax(0,1fr);overflow:hidden}
+  button,select,input{font:inherit;color:var(--ink)}
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--card)}
+  h1{margin:0;font-size:16px;letter-spacing:-.01em;white-space:nowrap}
+  .tabs{display:flex;gap:4px;background:#f1efea;border-radius:10px;padding:3px}
+  .tabs button{border:0;background:none;padding:5px 12px;border-radius:7px;cursor:pointer;color:var(--mute);font-weight:500}
+  .tabs button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
+  .btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:5px 10px;cursor:pointer;white-space:nowrap}
+  @media (hover:hover) and (pointer:fine){.btn:hover{background:#f6f5f1}}
+  .btn,.tabs button,.tools button,.cat{transition:transform 160ms cubic-bezier(.23,1,.32,1)}
+  .btn:active,.tabs button:active,.tools button:active,.cat:active{transform:scale(.97)}
+  .btn.danger{color:var(--bad)}
+  select{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--card);max-width:220px}
+  .chip{border-radius:999px;padding:3px 10px;font-size:12px;background:#fdf3f2;color:#8f221d;border:1px solid #f0c9c6}
+  .app{display:grid;grid-template-columns:230px minmax(0,1fr) 290px;min-height:0}
+  aside{background:var(--card);overflow:auto;min-height:0}
+  #catalog{border-right:1px solid var(--line);padding:10px}
+  #inspector{border-left:1px solid var(--line);padding:14px 16px}
+  .sec{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-weight:600;margin:12px 4px 4px}
+  .sec:first-child{margin-top:2px}
+  .cat{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;text-align:left;
+    border:1px solid transparent;background:none;padding:4px 8px 4px 5px;border-radius:8px;cursor:grab}
+  .cat .cn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ico{width:28px;height:28px;flex-shrink:0;border-radius:6px;background:#f6f4ef}
+  .ico .body *{fill:#fff;stroke:#80848b;stroke-width:1;vector-effect:non-scaling-stroke}
+  .ico .body .fill0{fill:none}
+  .ico.soft .body *{fill:#efe7d6;stroke:#c4b393;stroke-dasharray:3 2}
+  @media (hover:hover) and (pointer:fine){.cat:hover .ico .body *{stroke:var(--ink)}}
+  .cathead{position:sticky;top:-10px;z-index:1;display:flex;gap:6px;margin:-10px -10px 2px;padding:10px 10px 6px;background:var(--card)}
+  #catq{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:#f8f7f4}
+  #catq:focus{outline:2px solid #c9dafa;border-color:var(--accent);background:#fff}
+  .brand{display:flex;align-items:center;gap:9px}
+  .brand svg{width:26px;height:26px;flex-shrink:0}
+  .sheetbtn,.sheetclose{display:none}
+  @media (hover:hover) and (pointer:fine){.cat:hover{background:#f4f2ed;border-color:var(--line)}}
+  .cat small{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .hint{color:var(--mute);font-size:12px;margin:4px 4px 10px}
+  main{position:relative;min-height:0}
+  svg#plan{width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none}
+  svg#plan.panning{cursor:grabbing}
+  .wall{fill:var(--wall)}
+  .room{fill:var(--room)}
+  .door{fill:var(--room)}
+  .doorline{stroke:#b9b4aa;stroke-width:1;vector-effect:non-scaling-stroke;stroke-dasharray:3 3}
+  .win{fill:var(--win);stroke:#7fa7b8;stroke-width:1;vector-effect:non-scaling-stroke}
+  .rlabel{fill:#a29c90;font-weight:600;text-anchor:middle;pointer-events:none}
+  .rdim{fill:#b7b1a5;text-anchor:middle;pointer-events:none}
+  .side{fill:#f3f1ec;stroke:#cfc9bd;stroke-width:1;stroke-dasharray:6 4;vector-effect:non-scaling-stroke}
+  .compass{fill:#a29c90;font-weight:600;text-anchor:middle;letter-spacing:.15em}
+  .item{cursor:move}
+  .item.locked{cursor:default}
+  .item .body *{fill:#fff;stroke:#5b5f66;stroke-width:1.1;vector-effect:non-scaling-stroke}
+  .item .body .fill0{fill:none}
+  .item.soft .body *{fill:#efe7d6;fill-opacity:.55;stroke:#c4b393;stroke-dasharray:4 3}
+  .item.locked .body *{fill:#ece9e2}
+  .item.sel .body *{stroke:var(--accent);stroke-width:2}
+  .item.hit .body *{stroke:var(--bad);stroke-width:2}
+  .item.hit .body rect.base{fill:#fdf0ee}
+  .ilabel{text-anchor:middle;fill:#30333a;pointer-events:none;font-weight:500}
+  .isize{text-anchor:middle;fill:var(--mute);pointer-events:none;font-variant-numeric:tabular-nums}
+  .dim line{stroke:var(--accent);stroke-width:1.2;vector-effect:non-scaling-stroke}
+  .dim text{fill:var(--accent);font-weight:600;text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+  .tools{position:absolute;left:12px;top:12px;display:flex;gap:4px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);
+    border-radius:10px;padding:4px;box-shadow:0 1px 3px rgba(0,0,0,.06);max-width:calc(100% - 24px)}
+  .tools button{border:0;background:none;border-radius:7px;padding:5px 10px;cursor:pointer;white-space:nowrap}
+  @media (hover:hover) and (pointer:fine){.tools button:hover{background:#f4f2ed}}
+  .tools button[aria-pressed=true]{background:var(--ink);color:#fff}
+  .tools select{padding:3px 6px}
+  svg.editing .item{pointer-events:none;opacity:.5}
+  .awall{fill:transparent;cursor:move}
+  .adoor{fill:transparent;cursor:grab}
+  .adoor:hover{fill:var(--accent);fill-opacity:.25}
+  .adoor.sel{fill:var(--accent);fill-opacity:.6}
+  .adoor.hitpad,.adoor.hitpad:hover{fill:transparent}
+  .awall.sel{fill:var(--accent);fill-opacity:.55}
+  .wedit{fill:#e0761a;fill-opacity:.4;cursor:pointer}
+  .wedit:hover,.dedit:hover{fill-opacity:.85}
+  .dedit{fill:var(--bad);fill-opacity:.35;cursor:pointer}
+  .gonewall{fill:var(--room);stroke:#c9c3b8;stroke-width:1;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
+  .swing{fill:none;stroke:#b9b4aa;stroke-width:1;vector-effect:non-scaling-stroke}
+  .preview{fill:var(--accent);fill-opacity:.6;pointer-events:none}
+  .ptext{fill:var(--accent);font-weight:600;text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+  #hits{position:absolute;left:12px;bottom:12px}
+  .pt{cursor:move}
+  .pt .ring{fill:none;stroke:transparent;stroke-width:2.5}
+  .pt.sel .ring{stroke:var(--accent)}
+  .pt.hit .ring{stroke:var(--bad)}
+  .pt .dot{stroke:#fff;stroke-width:1.5}
+  .tools .sep{width:1px;align-self:stretch;margin:3px 2px;background:var(--line);flex-shrink:0}
+  .legend{display:grid;grid-template-columns:auto 1fr auto;gap:5px 8px;align-items:center;margin:10px 0}
+  .legend svg{width:18px;height:18px}
+  .legend b{font-weight:500;font-variant-numeric:tabular-nums;color:var(--mute)}
+  .field textarea{width:100%;border:1px solid var(--line);border-radius:7px;padding:5px 8px;font:inherit;resize:vertical;min-height:54px}
+  .field textarea:focus{outline:2px solid #c9dafa;border-color:var(--accent)}
+  .zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:4px}
+  .zoom .btn{width:34px;padding:5px 0;text-align:center}
+  h2{font-size:15px;margin:0 0 2px}
+  .muted{color:var(--mute)}
+  .field{display:grid;grid-template-columns:90px 1fr;align-items:center;gap:8px;margin:7px 0}
+  .field label{color:var(--mute)}
+  .field select{width:100%;max-width:none}
+  .field input[type=text]{width:100%;border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:#fff}
+  .field input:focus{outline:2px solid #c9dafa;border-color:var(--accent)}
+  .field .eq{font-size:11.5px;color:var(--mute);grid-column:2;margin-top:-5px}
+  .gapgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:6px}
+  .gapgrid div{display:flex;flex-direction:column;gap:2px}
+  .gapgrid label{color:var(--mute);font-size:12px}
+  .gapgrid input{width:100%;border:1px solid var(--line);border-radius:7px;padding:5px 8px}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+  hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+  kbd{font:11px ui-monospace,Menlo,monospace;background:#f1efea;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px}
+  ul.keys{padding:0;list-style:none;margin:6px 0}
+  ul.keys li{margin:4px 0;color:var(--mute)}
+  .warn{background:#fdf3f2;border:1px solid #f0c9c6;color:#8f221d;border-radius:8px;padding:6px 9px;margin-top:10px;font-size:12px}
+  @media (max-width:900px){
+    .app{grid-template-columns:1fr}
+    /* the list and the item panel become sheets that slide up over the plan */
+    #catalog,#inspector{position:fixed;left:0;right:0;bottom:0;z-index:20;max-height:min(62vh,480px);border:0;
+      border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -8px 28px rgba(0,0,0,.14);
+      transform:translateY(105%);visibility:hidden;transition:transform 220ms cubic-bezier(.32,.72,0,1),visibility 0s 220ms}
+    body.cat-open #catalog,body.insp-open #inspector{transform:none;visibility:visible;transition:transform 320ms cubic-bezier(.32,.72,0,1)}
+    .cathead{top:-10px}
+    .sheetbtn,.sheetclose{display:inline-block}
+    .tools .sheetbtn{background:var(--accent);color:#fff}
+    h1 .full{display:none}
+    /* one row each, scrolling sideways, so the plan keeps the screen */
+    header{gap:8px 10px;padding:8px 12px}
+    .bar{margin-left:0;flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}
+    .bar label{display:none}
+    .tools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;left:8px;top:8px;max-width:calc(100% - 16px)}
+  }
+  @media (max-width:480px){.brand h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}   /* mark only; name stays for screen readers */
+    .tabs{min-width:0;flex:1}.tabs button{flex:1;padding:5px 6px}}
+  @media (prefers-reduced-motion:reduce){#catalog,#inspector{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#1c1e21"/>
+    <path d="M7 12.5 13 7.5l6 5V19H7z" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M13 13.5V19M7 15.5h6" stroke="#fff" stroke-width="1.2" opacity=".55"/></svg>
+    <h1>61-32 Austin St<span class="full"> · layout planner</span></h1></div>
+  <div class="tabs" id="floors" role="group" aria-label="Floor"></div>
+  <div class="bar">
+    <label for="layout" class="muted">Layout</label>
+    <select id="layout"></select>
+    <button class="btn" id="copy" title="Copy this layout to try a new option">＋ Copy</button>
+    <button class="btn" id="rename">Rename</button>
+    <button class="btn" id="reset" title="Put back the house as it is today">Reset</button>
+    <button class="btn danger" id="del">Delete</button>
+    <button class="btn" id="export" title="Download all layouts as a file">Export</button>
+    <button class="btn" id="import">Import</button>
+    <input type="file" id="file" accept="application/json,.json" hidden>
+  </div>
+</header>
+<div class="app">
+  <aside id="catalog" aria-label="Furniture and fixtures"></aside>
+  <main>
+    <svg id="plan" aria-label="Floor plan"><defs>
+      <pattern id="grid" width="12" height="12" patternUnits="userSpaceOnUse">
+        <path d="M12 0H0V12" fill="none" stroke="#ece9e2" stroke-width="1" vector-effect="non-scaling-stroke"/>
+      </pattern></defs><g id="world"></g></svg>
+    <div class="tools" id="tools" role="group" aria-label="Tool">
+      <button class="sheetbtn" id="addbtn" aria-controls="catalog">＋ Add</button>
+      <button data-mode="items">Furniture</button>
+      <button data-mode="lights" title="Lights and switches">Lights</button>
+      <button data-mode="outlets">Outlets</button>
+      <span class="sep" aria-hidden="true"></span>
+      <button data-mode="wallh" title="A wall running left to right across a room">Add wall ─</button>
+      <button data-mode="wallv" title="A wall running front to back across a room">Add wall │</button>
+      <button data-mode="door">Add door</button>
+      <select id="doorw" aria-label="Door width" title="Door width">
+        <option value="24">24″ door</option><option value="28">28″ door</option><option value="30">30″ door</option>
+        <option value="32" selected>32″ door</option><option value="36">36″ door</option></select>
+      <button data-mode="remove">Remove wall / door</button>
+    </div>
+    <div id="hits" aria-live="polite"></div>
+    <div class="zoom">
+      <button class="btn" id="zin" aria-label="Zoom in">＋</button>
+      <button class="btn" id="zout" aria-label="Zoom out">－</button>
+      <button class="btn" id="fit" aria-label="Fit floor" style="width:auto;padding:5px 10px">Fit</button>
+    </div>
+  </main>
+  <aside id="inspector" aria-live="polite"></aside>
+</div>
+<script src="planner-core.js"></script>
+<script src="planner-electrical.js"></script>
+<script src="planner-fixtures.js"></script>
+<script>
+"use strict";
+const P = Planner;
+const $ = s => document.querySelector(s);
+const svg = $("#plan"), world = $("#world");
+const FIXTURE = window.PlannerFixture;   // dev-only test data (?data=worst); never your saved layouts
+const KEY = FIXTURE ? "austin-planner-fixture" : "austin-planner-v1";
+const HOUSE = "House today";
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const r2 = n => Math.round(n * 2) / 2;
+/* Cut text to about width (plan inches) at font size fs, with an ellipsis.
+ * em = average glyph width in ems: ~.56 for Inter, wider for capitals.
+ * middle keeps the end, for names that differ there. */
+function fitText(t, width, fs, em = .56, middle = false) {
+  const chars = [...t], max = Math.floor(width / (fs * em));
+  if (chars.length <= max) return t;
+  if (max < 2) return "";
+  if (!middle) return chars.slice(0, max - 1).join("").trimEnd() + "…";
+  const tail = Math.ceil((max - 1) * .6);   // split rooms differ at the end: "(left) (front)"
+  return chars.slice(0, max - 1 - tail).join("").trimEnd() + "…" + chars.slice(-tail).join("").trimStart();
+}
+
+// ------------------------------------------------------------ state
+const elecToday = () => P.electricalToday(PlannerElectrical);
+const fresh = () => ({ v: 1, current: HOUSE, layouts: { [HOUSE]: { items: P.currentItems(), elec: elecToday() } } });
+const valid = s => s && s.layouts && typeof s.layouts === "object" && s.layouts[s.current] &&
+  Object.values(s.layouts).every(l => l && Array.isArray(l.items));
+/* Pull back anything a saved layout has outside the house: doors left
+ * outside are dropped (a moved house door goes back to where it was) and
+ * items are moved back onto the plan. */
+function repair(s) {
+  const inHouse = (r, f) => { const L = P.LEVELS[f]; return L && P.within(r, bounds(L), 0.5); };
+  for (const l of Object.values(s.layouts)) {
+    l.items = l.items.filter(it => it && P.LEVELS[it.floor] && ["x", "y", "w", "d"].every(k => Number.isFinite(it[k])) && it.w > 0 && it.d > 0);
+    for (const it of l.items) {
+      it.name = String(it.name ?? "").trim() || "Untitled";
+      it.rot = [0, 90, 180, 270].includes(it.rot) ? it.rot : 0;
+      keepInside(it);
+    }
+    // lights & outlets: layouts saved before they existed start with the house's
+    l.elec = Array.isArray(l.elec) ? l.elec.filter(p => p && P.LEVELS[p.floor] && P.STATUS[p.layer] &&
+      Number.isFinite(p.x) && Number.isFinite(p.y)) : elecToday();
+    for (const p of l.elec) {
+      p.name = String(p.name ?? "").trim() || "Untitled";
+      if (!P.STATUS[p.layer][p.k]) p.k = p.f === "switch" ? "newswitch" : "add";
+      const b = area(P.LEVELS[p.floor]);
+      p.x = Math.min(Math.max(p.x, b.x - 24), b.x + b.w); p.y = Math.min(Math.max(p.y, b.y - 24), b.y + b.h + 24);
+    }
+    const E = l.walls; if (!E) continue;
+    E.doors = (E.doors || []).filter(d => {
+      if (d.wall || inHouse(d, d.floor)) return true;
+      if (d.from) E.removedDoors = (E.removedDoors || []).filter(x => x !== d.from);
+      return false;
+    });
+  }
+  return s;
+}
+function load() {
+  if (FIXTURE) return repair(FIXTURE.data());
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (valid(s)) return repair(s); } catch (e) {}
+  return fresh();
+}
+let state = load(), floor = "f1", sel = null, view = null, drag = null;
+const undo = [];
+const items = () => state.layouts[state.current].items;
+const floorItems = () => items().filter(i => i.floor === floor);
+const byId = id => items().find(i => i.id === id);
+const elec = () => state.layouts[state.current].elec;
+const elecLayer = () => ({ lights: "light", outlets: "outlet" })[mode];   // undefined outside those views
+const floorElec = () => elec().filter(p => p.floor === floor);
+const byPt = id => elec().find(p => p.id === id);
+function snapshot() { undo.push(JSON.stringify(state)); if (undo.length > 200) undo.shift(); }
+function commit() { localStorage.setItem(KEY, JSON.stringify(state)); render(); }
+let mode = "items", selWall = null, selDoor = null, hover = null, doorW = 32;
+const edits = () => {
+  const l = state.layouts[state.current];
+  return l.walls || (l.walls = { added: [], removed: [], doors: [], removedDoors: [] });
+};
+const lvl = () => P.buildLevel(floor, edits());
+const newId = () => "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// ------------------------------------------------------------ geometry helpers
+function bounds(L) {
+  const xs = L.blocks.flatMap(b => [b.x, b.x + b.w]), ys = L.blocks.flatMap(b => [b.y, b.y + b.h]);
+  return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+}
+// parking strip beside the house: clicked items land here, then get dragged in
+function side(L) { const b = bounds(L); return { x: b.x + b.w + 36, y: b.y, w: 124, h: b.h }; }
+function area(L) { const b = bounds(L), s = side(L); return { x: b.x, y: b.y, w: s.x + s.w - b.x, h: b.h }; }
+function parked(it) { const f = P.footprint(it); return P.contains(side(P.LEVELS[it.floor]), f.x + f.w / 2, f.y + f.h / 2); }
+function keepInside(it) {   // never lose an item outside the house + side strip
+  const f = P.footprint(it), b = area(P.LEVELS[it.floor]);
+  it.x = Math.max(Math.min(it.x, b.x + b.w - f.w), b.x);   // left/rear edge wins if it's bigger than the plan
+  it.y = Math.max(Math.min(it.y, b.y + b.h - f.h), b.y);
+}
+/* Keep an item inside one open space: the room (or rooms joined by removed
+ * walls) under it, or the side strip. (px, py) is the pointer when dragging.
+ * Returns false when there's no space there, so the caller keeps the old spot. */
+function confine(it, px, py) {
+  const L = lvl(), f = P.footprint(it), sd = side(L);
+  const cx = px ?? f.x + f.w / 2, cy = py ?? f.y + f.h / 2;
+  const space = P.contains(sd, cx, cy) ? sd
+    : P.effectiveRoom(L, floor, L.removed, { ...f, x: cx - f.w / 2, y: cy - f.h / 2 })
+      || P.effectiveRoom(L, floor, L.removed, { x: cx - .5, y: cy - .5, w: 1, h: 1 });
+  if (!space) return false;
+  it.x = Math.max(Math.min(it.x, space.x + space.w - f.w), space.x);
+  it.y = Math.max(Math.min(it.y, space.y + space.h - f.h), space.y);
+  return true;
+}
+const probs = () => P.problems(lvl(), floorItems().filter(i => !parked(i)));
+function roomFor(f) {
+  const L = lvl();
+  return P.effectiveRoom(L, floor, L.removed, f) || bounds(L);
+}
+function obstacles(it) {
+  return floorItems().filter(o => o.id !== it.id && !o.soft).map(P.footprint);
+}
+function toSvg(e) {
+  return new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+}
+function setView(v) { view = v; svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`); }
+function fit() {
+  const a = area(P.LEVELS[floor]), b = { x: a.x, y: a.y - 24, w: a.w, h: a.h + 48 };   // + compass labels
+  const cw = svg.clientWidth || 800, ch = svg.clientHeight || 600, pad = 24;
+  const top = $("#tools").offsetHeight + pad, aw = Math.max(cw - pad * 2, 100), ah = Math.max(ch - top - pad, 100);
+  const k = Math.max(b.w / aw, b.h / ah);   // inches per pixel
+  setView({ x: b.x - (pad + (aw - b.w / k) / 2) * k, y: b.y - (top + (ah - b.h / k) / 2) * k, w: cw * k, h: ch * k });
+}
+function zoom(f, cx = view.x + view.w / 2, cy = view.y + view.h / 2) {
+  const w = Math.min(Math.max(view.w * f, 40), 2400);
+  const k = w / view.w;
+  setView({ x: cx - (cx - view.x) * k, y: cy - (cy - view.y) * k, w, h: view.h * k });
+}
+
+// ------------------------------------------------------------ glyphs (local coords, back of item at top)
+function glyph(kind, w, d) {
+  const X = -w / 2, Y = -d / 2, R = (x, y, ww, hh, rx = 0, c = "") =>
+    `<rect class="${c}" x="${x}" y="${y}" width="${ww}" height="${hh}" rx="${rx}"/>`;
+  const base = R(X, Y, w, d, kind === "tub" ? 4 : 1, "base");
+  const L = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+  const C = (cx, cy, r) => `<circle cx="${cx}" cy="${cy}" r="${r}"/>`;
+  const E = (cx, cy, rx, ry) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>`;
+  switch (kind) {
+    case "bed": {
+      const n = w > 45 ? 2 : 1, pw = (w - 6 - (n - 1) * 3) / n;
+      let s = base;
+      for (let i = 0; i < n; i++) s += R(X + 3 + i * (pw + 3), Y + 3, pw, Math.min(14, d * .18), 3);
+      return s + L(X, Y + d * .3, X + w, Y + d * .3);
+    }
+    case "sofa": {
+      const a = Math.min(7, w * .15), bk = Math.min(9, d * .26);
+      return base + R(X, Y, w, bk, 1) + R(X, Y, a, d, 1) + R(X + w - a, Y, a, d, 1);
+    }
+    case "chair": return base + R(X, Y, w, Math.min(4, d * .2));
+    case "toilet": {
+      const t = Math.min(9, d * .32);
+      return base.replace('class="base"', 'class="base fill0"') + R(X, Y, w, t, 1) +
+        E(0, Y + t + (d - t) / 2, w * .4, (d - t) / 2 - 1);
+    }
+    case "sink": return base + E(0, Y + d * .55, Math.min(w * .3, 9), Math.min(d * .3, 7));
+    case "tub": return base + R(X + 3, Y + 3, w - 6, d - 6, Math.min(w, d) * .35) + C(0, Y + d - 8, 1.2);
+    case "shower": return base + L(X, Y, X + w, Y + d) + L(X + w, Y, X, Y + d) + C(0, 0, 2);
+    case "freetub": return R(X, Y, w, d, d * .45, "base") + R(X + 3, Y + 3, w - 6, d - 6, (d - 6) * .45) + C(0, Y + d - 8, 1.2);
+    case "neo": {   // corner shower: back-left corner, angled glass across the front-right
+      const k = Math.min(w, d) * .35;
+      return `<path class="base" d="M${X} ${Y}H${X + w}V${Y + d - k}L${X + w - k} ${Y + d}H${X}Z"/>` +
+        L(X, Y, X + w - k / 2, Y + d - k / 2) + C(X + w * .4, Y + d * .4, 2);
+    }
+    case "walkin": {   // open walk-in: glass panel along part of the front, open entry
+      return base + C(-w * .25, 0, 2) +
+        `<rect x="${X + w * .45}" y="${Y + d - 1.5}" width="${w * .55}" height="1.5"/>`;
+    }
+    case "fridge": return base + L(X, Y + d - 3, X + w, Y + d - 3);
+    case "range": {
+      const rx = w / 4, ry = d / 4, r = Math.min(w, d) * .14;
+      return base + C(-rx, -ry, r) + C(rx, -ry, r) + C(-rx, ry, r) + C(rx, ry, r);
+    }
+    case "washer": return base + C(0, 2, Math.min(w, d) * .32);
+    case "round": return E(0, 0, w / 2, d / 2).replace("<ellipse", '<ellipse class="base"');
+    case "cabinet": return base + L(X, Y + d - 2, X + w, Y + d - 2);
+    case "desk": return base + R(-w * .18, Y + d * .62, w * .36, d * .3, 2);
+    case "radiator": {
+      let s = base; const n = Math.max(2, Math.floor(w / 3));
+      for (let i = 1; i < n; i++) s += L(X + i * w / n, Y, X + i * w / n, Y + d);
+      return s;
+    }
+    case "stairs": {
+      let s = base; const n = Math.round(d / 8.4);
+      for (let i = 1; i < n; i++) s += L(X, Y + i * d / n, X + w, Y + i * d / n);
+      return s + L(0, Y + d - 6, 0, Y + 8) + `<path d="M${-3} ${Y + 14} L0 ${Y + 8} L3 ${Y + 14}"/>`;
+    }
+    default: return base;
+  }
+}
+
+// ------------------------------------------------------------ lights & outlets
+const ECOL = { seen: "#2f8a57", have: "#2f8a57", fix: "#c8312b", replace: "#c8312b", verify: "#b8860b",
+  add: "#e0761a", switch: "#5d6470", newswitch: "#e0761a" };
+/* A marker in screen pixels around (0, 0): outlet face, bulb with rays, or a
+ * switch plate; "+" for suggested new, "?" for check-it. */
+function marker(p, ring = "") {
+  const c = ECOL[p.k] || "#80848b", sw = p.f === "switch";
+  let g = sw ? `<rect class="ring" x="-9" y="-12" width="18" height="24" rx="6"/><rect class="dot" x="-6.5" y="-9.5" width="13" height="19" rx="4" fill="${c}"/>`
+             : `<circle class="ring" r="12.5"/><circle class="dot" r="9" fill="${c}"/>`;
+  if (p.k === "verify" && !sw) return g + `<text y="4" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">?</text>`;
+  if (sw) return g + `<rect x="-2" y="-5" width="4" height="10" rx="2" fill="#fff"/><circle cy="-2.2" r="1.6" fill="${c}"/>`;
+  if (p.layer === "outlet") return g + (p.k === "add" ? `<path d="M-4.5 0H4.5M0 -4.5V4.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>`
+    : `<rect x="-4" y="-4.2" width="2" height="5" rx="1" fill="#fff"/><rect x="2" y="-4.2" width="2" height="5" rx="1" fill="#fff"/><circle cy="3.6" r="1.4" fill="#fff"/>`);
+  g += `<circle r="3.4" fill="#fff"/>`;
+  for (let a = 0; a < 8; a++) { const x = Math.cos(a * Math.PI / 4), y = Math.sin(a * Math.PI / 4);
+    g += `<line x1="${(x * 5.2).toFixed(2)}" y1="${(y * 5.2).toFixed(2)}" x2="${(x * 6.8).toFixed(2)}" y2="${(y * 6.8).toFixed(2)}" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>`; }
+  return p.k === "add" ? g + `<path d="M-1.8 0H1.8M0 -1.8V1.8" stroke="${c}" stroke-width="1.4"/>` : g;
+}
+const pxPerIn = () => view.w / (svg.clientWidth || 800);   // plan inches per screen pixel
+const ptKind = p => (p.layer === "light" ? P.LIGHT_TYPES : P.OUTLET_TYPES)[p.f] || (p.layer === "light" ? "Light" : "Outlet");
+function elecProbs() {
+  const lay = elecLayer(); if (!lay) return { pts: new Map(), dark: [] };
+  const pts = floorElec();
+  return { pts: lay === "outlet" ? P.elecProblems(pts, floorItems().filter(i => !parked(i))) : new Map(),
+           dark: lay === "light" ? P.darkRooms(lvl(), pts) : [] };
+}
+function renderElec(hit) {
+  const lay = elecLayer(); if (!lay) return "";
+  const k = pxPerIn();
+  return floorElec().filter(p => p.layer === lay).sort((a, b) => (a.id === sel) - (b.id === sel)).map(p =>
+    `<g class="pt${p.id === sel ? " sel" : ""}${hit.has(p.id) ? " hit" : ""}" data-pt="${esc(p.id)}" transform="translate(${p.x} ${p.y}) scale(${k})">` +
+    `<title>${esc(p.name)} · ${esc(P.STATUS[p.layer][p.k] || "")}</title>${marker(p)}</g>`).join("");
+}
+
+// ------------------------------------------------------------ render
+function swingArea(L, d) {   // dir: +1 swings down/right, -1 up/left, toward whichever side is a room
+  const v = d.w < d.h, len = Math.max(d.w, d.h), cx = d.x + d.w / 2, cy = d.y + d.h / 2;
+  const inRoom = (x, y) => L.rooms.some(r => P.contains(r, x, y));
+  const dir = v ? (inRoom(d.x + d.w + 3, cy) || !inRoom(d.x - 3, cy) ? 1 : -1)
+                : (inRoom(cx, d.y + d.h + 3) || !inRoom(cx, d.y - 3) ? 1 : -1);
+  const reach = Math.min(len, 40), pad = 8;
+  const hit = v ? { x: dir > 0 ? d.x - pad : d.x - reach, y: d.y, w: d.w + pad + reach, h: d.h }
+                : { x: d.x, y: dir > 0 ? d.y - pad : d.y - reach, w: d.w, h: d.h + pad + reach };
+  return { dir, hit };
+}
+function renderPlan() {
+  const L = lvl(), b = bounds(L), iw = P.walls(L, floor);
+  const fi = floorItems(), hit = probs(), sd = side(L);
+  let s = L.blocks.map(r => rect(r, "wall")).join("") + L.rooms.map(r => rect(r, "room")).join("");
+  s += L.rooms.map(r => rect(r, "", 'fill="url(#grid)"')).join("");
+  for (const d of L.doors) {
+    s += rect(d, "door");
+    const vertical = d.w < d.h;
+    s += vertical ? `<line class="doorline" x1="${d.x + d.w / 2}" y1="${d.y}" x2="${d.x + d.w / 2}" y2="${d.y + d.h}"/>`
+                  : `<line class="doorline" x1="${d.x}" y1="${d.y + d.h / 2}" x2="${d.x + d.w}" y2="${d.y + d.h / 2}"/>`;
+    const len = Math.max(d.w, d.h), g = swingArea(L, d);
+    if (len <= 40) s += vertical   // swing arc into the room, not for wide openings
+      ? (g.dir > 0
+        ? `<path class="swing" d="M${d.x + d.w} ${d.y + d.h}A${len} ${len} 0 0 0 ${d.x + d.w + len} ${d.y}L${d.x + d.w} ${d.y}"/>`
+        : `<path class="swing" d="M${d.x} ${d.y + d.h}A${len} ${len} 0 0 1 ${d.x - len} ${d.y}L${d.x} ${d.y}"/>`)
+      : (g.dir > 0
+        ? `<path class="swing" d="M${d.x + d.w} ${d.y + d.h}A${len} ${len} 0 0 1 ${d.x} ${d.y + d.h + len}L${d.x} ${d.y + d.h}"/>`
+        : `<path class="swing" d="M${d.x + d.w} ${d.y}A${len} ${len} 0 0 0 ${d.x} ${d.y - len}L${d.x} ${d.y}"/>`);
+  }
+  for (const w of iw.filter(w => P.isRemoved(floor, L.removed, w))) s += rect(w, "gonewall");
+  s += L.windows.map(r => rect(r, "win")).join("");
+  for (const sp of P.spaces(L).filter(sp => sp.label)) {
+    const size = sp.rect ? `${P.fmtLen(sp.w)} × ${P.fmtLen(sp.h)} · ` : "";
+    const room = sp.name.toUpperCase(), dim = `${size}${Math.round(sp.sqft)} sq ft`, lw = sp.lw * .9;
+    const fs = Math.max(4.5, Math.min(9, lw / (room.length * .68))), ds = Math.max(4, Math.min(7, lw / (dim.length * .56)));
+    s += `<text class="rlabel" x="${sp.cx}" y="${sp.cy}" font-size="${fs}">${esc(fitText(room, lw, fs, .68, true))}</text>` +
+         `<text class="rdim" x="${sp.cx}" y="${sp.cy + fs * .6 + ds * .9}" font-size="${ds}">${esc(fitText(dim, lw, ds))}</text>`;
+  }
+  for (const a of L.added) s += rect(a, `awall${a.id === selWall ? " sel" : ""}`, `data-wall="${esc(a.id)}"`);
+  for (const d of L.doors) {   // grab area: the door, padded, plus its swing; items drawn later still win
+    const g = swingArea(L, d), tip = `<title>Click to select, drag to slide along the wall</title>`;
+    s += rect(g.hit, "adoor hitpad", `data-door="${esc(d.id)}"`) + tip +
+         rect(d, `adoor${d.id === selDoor ? " sel" : ""}`, `data-door="${esc(d.id)}"`) + tip;
+  }
+  s += `<text class="compass" x="${b.x + b.w / 2}" y="${b.y + b.h + 22}" font-size="8">STREET · FRONT</text>`;
+  s += `<text class="compass" x="${b.x + b.w / 2}" y="${b.y - 12}" font-size="8">BACKYARD · REAR</text>`;
+
+  s += `<rect class="side" x="${sd.x}" y="${sd.y}" width="${sd.w}" height="${sd.h}" rx="6"/>` +
+       `<text class="compass" x="${sd.x + sd.w / 2}" y="${sd.y - 12}" font-size="7">SIDE · DRAG INTO A ROOM</text>`;
+  const order = [...fi].sort((a, c) => (c.soft ? 1 : 0) - (a.soft ? 1 : 0) || (a.id === sel) - (c.id === sel));
+  for (const it of order) {
+    const f = P.footprint(it), cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+    const cls = ["item", it.id === sel && "sel", hit.has(it.id) && "hit", it.locked && "locked", it.soft && "soft"].filter(Boolean).join(" ");
+    // text follows the item but never reads upside down (180 -> 0, 270 -> 90)
+    const m = Math.min(f.w, f.h), tr = it.rot > 90 ? it.rot - 180 : it.rot;
+    const base = Math.max(3.2, Math.min(7.5, m * .17)), name = it.name || "Untitled";
+    const fs = Math.max(base * .75, Math.min(base, it.w / Math.max(4, name.length) * 1.7));
+    const label = fitText(name, it.w * .92, fs);
+    s += `<g class="${cls}" data-id="${esc(it.id)}"><title>${esc(it.name || "Untitled")} · ${r2(it.w)}″ × ${r2(it.d)}″</title>` +
+         `<g class="body" transform="translate(${cx} ${cy}) rotate(${it.rot})">${glyph(it.kind, it.w, it.d)}</g>`;
+    if (m >= 14) s += `<g transform="translate(${cx} ${cy}) rotate(${tr})">` +
+         `<text class="ilabel" y="0" font-size="${fs}">${esc(label)}</text>` +
+         `<text class="isize" y="${fs * 1.15}" font-size="${fs * .85}">${r2(it.w)}×${r2(it.d)}</text></g>`;
+    s += `</g>`;
+  }
+  const ep = elecProbs();
+  s += renderElec(ep.pts);
+  const it = sel && byId(sel);
+  if (it && it.floor === floor && !parked(it)) s += dims(it);
+  if (mode === "remove") {
+    s += iw.map(w => rect(w, "wedit", `data-w="${esc(w.id)}"`) + `<title>${esc(w.label)}</title>`).join("");
+    s += L.doors.map(d => rect(d, "dedit", `data-d="${esc(d.id)}"`)).join("");
+  }
+  if (hover) s += preview(L, iw);
+  world.innerHTML = s;
+  const n = hit.size, nd = ep.dark.length, no = ep.pts.size;
+  $("#hits").innerHTML = elecLayer()
+    ? (nd ? `<span class="chip">${nd > 1 ? nd + " rooms have" : esc(ep.dark[0]) + " has"} no light</span>` : "") +
+      (no ? `<span class="chip">${no > 1 ? no + " outlets are" : "1 outlet is"} behind furniture</span>` : "")
+    : n ? `<span class="chip">${n > 1 ? n + " items need" : "1 item needs"} attention on this floor</span>` : "";
+}
+// what the wall or door tool would add at the pointer
+function wallAt(L, p) {
+  const r = L.rooms.find(r => P.contains(r, p.x, p.y));
+  const o = mode === "wallh" ? "h" : "v", t = 4.5;
+  if (!r || (o === "h" ? r.h : r.w) < 24 + t) return null;   // needs a foot on each side
+  const at = o === "h" ? Math.min(Math.max(r2(p.y - t / 2), r.y + 12), r.y + r.h - 12 - t)
+                       : Math.min(Math.max(r2(p.x - t / 2), r.x + 12), r.x + r.w - 12 - t);
+  return { r, o, t, at };
+}
+function doorAt(L, iw, p) {
+  const w = iw.find(w => !P.isRemoved(floor, L.removed, w) && P.contains({ x: w.x - 6, y: w.y - 6, w: w.w + 12, h: w.h + 12 }, p.x, p.y));
+  return w && P.doorIn(w, p.x, p.y, doorW);
+}
+function preview(L, iw) {
+  const fs = Math.max(5, view.w / 90);
+  if (mode === "wallh" || mode === "wallv") {
+    const n = wallAt(L, hover); if (!n) return "";
+    const { r, o, t, at } = n;
+    if (o === "h") return rect({ x: r.x, y: at, w: r.w, h: t }, "preview") +
+      `<text class="ptext" x="${hover.x}" y="${at - fs * .6}" font-size="${fs}">↑ ${P.fmtLen(at - r.y)}</text>` +
+      `<text class="ptext" x="${hover.x}" y="${at + t + fs * 1.2}" font-size="${fs}">↓ ${P.fmtLen(r.y + r.h - at - t)}</text>`;
+    return rect({ x: at, y: r.y, w: t, h: r.h }, "preview") +
+      `<text class="ptext" x="${at - fs * 2.4}" y="${hover.y}" font-size="${fs}">${P.fmtLen(at - r.x)}</text>` +
+      `<text class="ptext" x="${at + t + fs * 2.4}" y="${hover.y}" font-size="${fs}">${P.fmtLen(r.x + r.w - at - t)}</text>`;
+  }
+  if (mode === "door") { const d = doorAt(L, iw, hover); return d ? rect(d, "preview") : ""; }
+  return "";
+}
+function rect(r, cls, extra = "") {
+  return `<rect class="${cls}" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" ${extra}/>`;
+}
+function dims(it) {
+  const f = P.footprint(it), g = P.gaps(f, roomFor(f), obstacles(it));
+  const cx = f.x + f.w / 2, cy = f.y + f.h / 2, fs = Math.max(5, view.w / 90);
+  const px = view.w / (svg.clientWidth || 800);   // plan inches per screen pixel
+  let s = '<g class="dim">';
+  const seg = (x1, y1, x2, y2, v, tx, ty) => {
+    if (v <= 0.25) return;
+    s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+    // the number only where the gap is long enough on screen to hold it; the panel always lists all four
+    if (v / px >= 34) s += `<text x="${tx}" y="${ty}" font-size="${fs}">${P.fmtLen(v)}</text>`;
+  };
+  seg(f.x - g.left, cy, f.x, cy, g.left, f.x - g.left / 2, cy - fs * .5);
+  seg(f.x + f.w, cy, f.x + f.w + g.right, cy, g.right, f.x + f.w + g.right / 2, cy - fs * .5);
+  seg(cx, f.y - g.top, cx, f.y, g.top, cx + fs * 1.8, f.y - g.top / 2 + fs * .35);
+  seg(cx, f.y + f.h, cx, f.y + f.h + g.bottom, g.bottom, cx + fs * 1.8, f.y + f.h + g.bottom / 2 + fs * .35);
+  return s + "</g>";
+}
+
+function renderFloors() {
+  $("#floors").innerHTML = Object.entries(P.LEVELS).map(([k, L]) =>
+    `<button data-floor="${k}" aria-pressed="${k === floor}">${L.name}</button>`).reverse().join("");
+}
+function renderLayouts() {
+  $("#layout").title = state.current;
+  $("#layout").innerHTML = Object.keys(state.layouts).map(n =>
+    `<option ${n === state.current ? "selected" : ""}>${esc(n)}</option>`).join("");
+}
+// a catalog entry drawn the way it appears on the plan, fitted into a square
+function icon(kind, w, d) {
+  const m = Math.max(w, d) * 1.18;
+  return `<svg class="ico${kind === "rug" ? " soft" : ""}" viewBox="${-m / 2} ${-m / 2} ${m} ${m}" aria-hidden="true"><g class="body">${glyph(kind, w, d)}</g></svg>`;
+}
+function renderCatalog() {
+  $("#catalog").innerHTML = `<div class="cathead"><input type="search" id="catq" placeholder="Search furniture, lights, outlets" aria-label="Search furniture, lights and outlets" autocomplete="off">
+    <button class="btn sheetclose" data-close>Done</button></div>
+    <p class="hint">Click to put an item on the side, or drag it onto the plan. Sizes are width × depth in inches.</p><div id="catlist"></div>`;
+  renderCatList();
+}
+function renderCatList(q = ($("#catq") || {}).value || "") {
+  q = q.trim().toLowerCase();
+  const hit = (n, sec) => !q || n.toLowerCase().includes(q) || sec.toLowerCase().includes(q);
+  const furn = P.CATALOG.map(([sec, list], si) => {
+    const rows = list.map((e, i) => [e, i]).filter(([[n]]) => hit(n, sec));
+    return rows.length ? `<div class="sec">${sec}</div>` + rows.map(([[n, kind, w, d], i]) =>
+      `<button class="cat" draggable="true" data-cat="${si}:${i}" title="${esc(n)}">${icon(kind, w, d)}<span class="cn">${esc(n)}</span><small>${w} × ${d}</small></button>`).join("") : "";
+  }).join("");
+  const elc = P.ELEC_CATALOG.map(([sec, list], si) => {
+    const rows = list.map((e, i) => [e, i]).filter(([[n]]) => hit(n, sec));
+    return rows.length ? `<div class="sec">${sec}</div>` + rows.map(([[n, layer, f], i]) =>
+      `<button class="cat" draggable="true" data-ecat="${si}:${i}" title="${esc(n)}"><svg class="ico" viewBox="-14 -14 28 28" aria-hidden="true">${marker({ layer, f, k: f === "switch" ? "newswitch" : "add" })}</svg><span class="cn">${esc(n)}</span><small>${layer === "light" ? "light" : "outlet"}</small></button>`).join("") : "";
+  }).join("");
+  const html = elecLayer() ? elc + furn : furn + elc;
+  $("#catlist").innerHTML = html || `<p class="hint">Nothing matches “${esc(q)}”. Add a <b>Custom box</b> and type its size.</p>`;
+}
+
+const HELP = {
+  wallh: "Click inside a room to add a wall running left to right across it. The blue line shows where it goes and the two room sizes you'd get.",
+  wallv: "Click inside a room to add a wall running front to back across it. The blue line shows where it goes and the two room sizes you'd get.",
+  door: "Click an inside wall to cut a door in it. Pick the width in the toolbar first.",
+  remove: "Click an orange wall to take it out and join the rooms; click a dashed one to put it back. Click a red door to close it up.",
+};
+function wallPanel(box) {
+  const a = edits().added.find(a => a.id === selWall), pl = lvl().added.find(x => x.id === selWall);
+  if (!a || !pl) { selWall = null; return false; }
+  const h = a.o === "h", start = pl.min - 12, end = pl.max + 12 + a.t, pos = h ? pl.y : pl.x;
+  const [la, lb] = h ? ["Rear room depth", "Front room depth"] : ["Left room width", "Right room width"];
+  const inp = (k, lbl, v) => `<div><label for="w-${k}">${lbl}</label><input type="text" id="w-${k}" data-wside="${k}" value="${esc(P.fmtLen(v))}"></div>`;
+  box.innerHTML = `<h2>New wall</h2><div class="muted">${h ? "runs left to right" : "runs front to back"} · drag it or type a size</div>
+    <div class="gapgrid">${inp("a", la, pos - start)}${inp("b", lb, end - pos - a.t)}</div>
+    <div class="field"><label for="w-t">Thickness</label><input type="text" id="w-t" data-wt="1" value="${esc(P.fmtLen(a.t))}"><span class="eq">4½″ is a standard 2×4 wall with drywall</span></div>
+    <div class="row"><button class="btn danger" data-act="delwall">Remove wall</button></div>
+    <p class="muted">Arrow keys move it 1″ (Shift 12″). Room sizes on the plan update as it moves.</p>`;
+  return true;
+}
+function doorPanel(box) {
+  const g = doorGeom(selDoor);
+  if (!g) { selDoor = null; return false; }
+  const [la, lb] = g.h ? ["From left end", "From right end"] : ["From rear end", "From front end"];
+  const inp = (k, lbl, v) => `<div><label for="d-${k}">${lbl}</label><input type="text" id="d-${k}" data-dside="${k}" value="${esc(P.fmtLen(v))}"></div>`;
+  box.innerHTML = `<h2>Door · ${esc(P.fmtLen(g.len))} wide</h2><div class="muted">in a ${esc(P.fmtLen(g.total))} wall · drag it or type a position</div>
+    <div class="field"><label for="d-w">Width</label><input type="text" id="d-w" data-dw="1" value="${esc(P.fmtLen(g.len))}"><span class="eq">Common: 24″ closet, 30–32″ room, 36″ entry</span></div>
+    <div class="gapgrid">${inp("a", la, g.start)}${inp("b", lb, g.total - g.start - g.len)}</div>
+    <div class="row"><button class="btn danger" data-act="deldoor">Remove door</button></div>
+    <p class="muted">Arrow keys slide it 1″ (Shift 12″).</p>`;
+  return true;
+}
+function pointPanel(box, p) {
+  const room = P.roomAt(lvl(), p.x, p.y), why = elecProbs().pts.get(p.id) || [];
+  const types = p.layer === "light" ? P.LIGHT_TYPES : P.OUTLET_TYPES, status = P.STATUS[p.layer];
+  const opts = (o, v) => Object.entries(o).filter(([k, n], i, a) => a.findIndex(x => x[1] === n) === i || k === v)
+    .map(([k, n]) => `<option value="${k}" ${k === v ? "selected" : ""}>${esc(n)}</option>`).join("");
+  box.innerHTML = `<h2>${esc(p.name)}</h2><div class="muted">${esc(ptKind(p))} · ${room ? "in " + esc(room.name) : p.out ? "outside" : "outside rooms"}</div>
+    <div class="field"><label for="e-name">Name</label><input type="text" id="e-name" value="${esc(p.name)}"></div>
+    <div class="field"><label for="e-f">Type</label><select id="e-f">${opts(types, p.f)}</select></div>
+    <div class="field"><label for="e-k">Status</label><select id="e-k">${opts(status, p.k)}</select></div>
+    <div class="field"><label for="e-h">Height</label><input type="text" id="e-h" value="${esc(p.h)}" placeholder="Ceiling, Low, About 48 in"></div>
+    <div class="field"><label for="e-notes">Notes</label><textarea id="e-notes" rows="3">${esc(p.notes || "")}</textarea></div>
+    ${p.src ? `<p class="muted">Source: ${esc(p.src)}</p>` : ""}
+    <div class="row"><button class="btn" data-act="dup">Duplicate</button><button class="btn danger" data-act="del">Remove</button></div>
+    ${why.length ? `<div class="warn">${why.map(w => w[0].toUpperCase() + w.slice(1)).map(esc).join(".<br>")}.</div>` : ""}`;
+}
+function elecOverview(box) {
+  const lay = elecLayer(), pts = floorElec().filter(p => p.layer === lay), ep = elecProbs();
+  const rows = Object.entries(P.STATUS[lay]).map(([k, n]) => {
+    const c = pts.filter(p => p.k === k).length; if (!c) return "";
+    const sample = { layer: lay, k, f: k.includes("switch") ? "switch" : "" };
+    return `<svg viewBox="-13 -13 26 26" aria-hidden="true">${marker(sample)}</svg><span>${esc(n)}</span><b>${c}</b>`;
+  }).join("");
+  box.innerHTML = `<h2>${lay === "light" ? "Lights & switches" : "Outlets"} · ${P.LEVELS[floor].name}</h2>
+    <div class="muted">${pts.length} on this floor · layout “${esc(state.current)}”</div>
+    <div class="legend">${rows}</div>
+    ${ep.dark.length ? `<div class="warn">No light in ${ep.dark.map(esc).join(", ")}.</div>` : ""}
+    ${ep.pts.size ? `<div class="warn">${ep.pts.size} outlet${ep.pts.size > 1 ? "s are" : " is"} behind furniture taller than it.</div>` : ""}
+    <hr><p class="muted">Click a marker to edit it, drag to move it. Outlets and switches snap to the nearest wall. Add new ones from the Lights and Outlets sections of the item list.</p>
+    <p class="muted">Furniture stays on the plan, faded, so you can see what ends up in front of an outlet. Each layout keeps its own lights and outlets.</p>
+    <p class="muted"><a href="index.html">Electrical plan</a> has the work list, the code notes and the lighting guide.</p>`;
+}
+function renderInspector() {
+  const it = sel && byId(sel);
+  const box = $("#inspector");
+  const pt = sel && byPt(sel);
+  if (pt) return pointPanel(box, pt);
+  if (!it && !selDoor && !selWall && elecLayer()) return elecOverview(box);
+  if (!it && selDoor && doorPanel(box)) return;
+  if (!it && selWall && wallPanel(box)) return;
+  if (!it && mode !== "items") {
+    const E = edits(), here = x => x.startsWith(floor + ":");
+    const n = E.removed.filter(here).length + E.removedDoors.filter(here).length;
+    box.innerHTML = `<h2>${{ wallh: "Add wall", wallv: "Add wall", door: "Add door", remove: "Remove walls & doors" }[mode]}</h2>
+      <p class="muted">${HELP[mode]}</p><p class="muted">Press <kbd>Esc</kbd> to go back to furniture. <kbd>⌘Z</kbd> undoes.</p>
+      ${n ? `<div class="row"><button class="btn" data-act="restore">Put back ${n} removed wall${n > 1 ? "s" : ""}/door${n > 1 ? "s" : ""} on this floor</button></div>` : ""}
+      <div class="warn">Planning only: ask your contractor before taking out a wall. Some walls hold up the floor above.</div>`;
+    return;
+  }
+  if (!it) {
+    const fi = floorItems();
+    box.innerHTML = `<h2>${P.LEVELS[floor].name}</h2><div class="muted">${fi.length} item${fi.length === 1 ? "" : "s"} · layout “${esc(state.current)}”</div>
+      <hr><p class="muted">Click an item to see its size and the gaps around it. Blue lines show the clear distance to the nearest wall or item.</p>
+      <ul class="keys">
+        <li><kbd>drag</kbd> move (snaps to walls) · drag empty space to pan</li>
+        <li><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> nudge 1″ · <kbd>Shift</kbd> 12″</li>
+        <li><kbd>R</kbd> rotate 90° · <kbd>D</kbd> duplicate · <kbd>Del</kbd> remove</li>
+        <li><kbd>⌘Z</kbd> undo · scroll to zoom</li>
+      </ul>
+      <p class="muted">Sizes accept <b>63</b>, <b>5'3"</b> or <b>5.25'</b>. In a size box, <kbd>↑</kbd><kbd>↓</kbd> change it 1″ (<kbd>Shift</kbd> 12″, <kbd>Alt</kbd> ½″).</p>
+      <p class="muted">Use <b>＋ Copy</b> to try an option without losing “${HOUSE}”. Layouts save in this browser; <b>Export</b> keeps a backup file.</p>`;
+    return;
+  }
+  const f = P.footprint(it), room = roomFor(f), g = P.gaps(f, room, []);
+  const why = probs().get(it.id) || [], isParked = parked(it), alts = P.alternatives(it.kind);
+  const gapIn = (k, lbl) => `<div><label for="g-${k}">${lbl}</label><input type="text" id="g-${k}" data-gap="${k}" value="${esc(P.fmtLen(Math.max(0, g[k])))}"></div>`;
+  box.innerHTML = `<h2>${esc(it.name)}</h2><div class="muted">${isParked ? "on the side" : room.name ? "in " + esc(room.name) : "outside rooms"}${it.locked ? " · locked" : ""}</div>
+    <div class="field"><label for="f-name">Name</label><input type="text" id="f-name" value="${esc(it.name)}"></div>
+    ${alts.length > 1 ? `<div class="field"><label for="f-swap">Change to</label><select id="f-swap">
+      ${alts.some(a => a[0] === it.name) ? "" : `<option value="" selected>Pick another…</option>`}
+      ${alts.map((a, i) => `<option value="${i}" ${a[0] === it.name ? "selected" : ""}>${esc(a[0])} · ${a[2]}×${a[3]}</option>`).join("")}
+    </select></div>` : ""}
+    <div class="field"><label for="f-w">Width</label><input type="text" id="f-w" value="${it.w}"><span class="eq">${P.fmtLen(it.w)} across the front</span></div>
+    <div class="field"><label for="f-d">Depth</label><input type="text" id="f-d" value="${it.d}"><span class="eq">${P.fmtLen(it.d)} front to back</span></div>
+    <div class="field"><label for="f-h">Height</label><input type="text" id="f-h" value="${P.height(it)}"><span class="eq">${P.fmtLen(P.height(it))} tall · used for the window check</span></div>
+    <div class="row">
+      <button class="btn" data-act="rotate">↻ Rotate</button>
+      <button class="btn" data-act="dup">Duplicate</button>
+      <button class="btn" data-act="lock">${it.locked ? "Unlock" : "Lock"}</button>
+      <button class="btn danger" data-act="del">Remove</button>
+    </div>
+    <hr>${isParked ? `<p class="muted">Waiting on the side. Drag it into a room to place it.</p>` :
+    `<div class="muted">Distance to ${room.name ? esc(room.name) + " walls" : "outer walls"} (type to move)</div>
+    <div class="gapgrid">${gapIn("top", "↑ Rear wall")}${gapIn("bottom", "↓ Front wall")}${gapIn("left", "← Left wall")}${gapIn("right", "Right wall →")}</div>`}
+    ${why.length ? `<div class="warn">${why.map(w => w[0].toUpperCase() + w.slice(1)).map(esc).join(".<br>")}.</div>` : ""}`;
+}
+function renderTools() {
+  document.querySelectorAll("#tools [data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode));
+  svg.classList.toggle("editing", mode !== "items");
+}
+let catOpen = false;
+function syncSheets() {   // small screens: show the item panel while something is selected or a tool is on
+  document.body.classList.toggle("cat-open", catOpen);
+  document.body.classList.toggle("insp-open", !catOpen && !!(sel || selWall || selDoor || (mode !== "items" && !elecLayer())));
+}
+function render() { renderTools(); renderPlan(); renderInspector(); renderLayouts(); syncSheets(); }
+
+// ------------------------------------------------------------ actions
+function mutate(fn) { snapshot(); fn(); commit(); }
+function sideSpot(w, d) {
+  const s = side(P.LEVELS[floor]), taken = floorItems().filter(parked).map(P.footprint);
+  const x = s.x + Math.max(0, (s.w - w) / 2);
+  for (let y = s.y + 8; y + d <= s.y + s.h; y += 2)
+    if (!taken.some(t => P.overlaps(t, { x, y: y - 8, w, h: d + 16 }))) return { x, y };
+  return { x, y: s.y + 6 };
+}
+function addItem([name, kind, w, d], p) {
+  const it = { id: newId(), name, kind, floor, rot: 0, w, d, ...(p ? { x: Math.round(p.x - w / 2), y: Math.round(p.y - d / 2) } : sideSpot(w, d)) };
+  if (p && !confine(it, p.x, p.y)) { Object.assign(it, sideSpot(w, d)); p = null; }
+  if (kind === "rug") it.soft = true;
+  if (!p) {   // keep the new item in sight if zoomed in elsewhere
+    const cx = it.x + w / 2, cy = it.y + d / 2;
+    if (!P.contains(view, cx, cy)) setView({ ...view, x: cx - view.w / 2, y: cy - view.h / 2 });
+  }
+  mutate(() => { items().push(it); sel = it.id; });
+}
+/* Outlets and switches sit on a wall: within 8" of a room edge, move onto it. */
+function placePoint(pt, x, y) {
+  const b = area(P.LEVELS[floor]);
+  pt.x = r2(Math.min(Math.max(x, b.x - 24), b.x + b.w)); pt.y = r2(Math.min(Math.max(y, b.y - 24), b.y + b.h + 24));
+  if (pt.layer === "light" && pt.f !== "switch") return;
+  const r = P.roomAt(lvl(), pt.x, pt.y); if (!r) return;
+  const d = [[pt.x - r.x, "x", r.x], [r.x + r.w - pt.x, "x", r.x + r.w], [pt.y - r.y, "y", r.y], [r.y + r.h - pt.y, "y", r.y + r.h]]
+    .sort((a, c) => a[0] - c[0])[0];
+  if (d[0] <= 8) pt[d[1]] = d[2];
+}
+function addPoint(entry, p) {
+  const [, layer] = entry;
+  if (elecLayer() !== layer) { mode = layer === "light" ? "lights" : "outlets"; renderCatList(); }
+  if (!p) {   // the middle of what's on screen, pulled into the house
+    const b = bounds(P.LEVELS[floor]);
+    p = { x: Math.min(Math.max(view.x + view.w / 2, b.x + 24), b.x + b.w - 24), y: Math.min(Math.max(view.y + view.h / 2, b.y + 24), b.y + b.h - 24) };
+  }
+  const pt = P.newPoint(entry, floor, 0, 0, newId());
+  placePoint(pt, p.x, p.y);
+  mutate(() => { elec().push(pt); sel = pt.id; selWall = null; selDoor = null; });
+}
+function addWall(p) {
+  const n = wallAt(lvl(), p); if (!n) return;
+  const id = newId(), mid = n.at + n.t / 2;
+  mutate(() => {
+    edits().added.push({ id, floor, o: n.o, t: n.t, at: n.at, px: n.o === "h" ? p.x : mid, py: n.o === "h" ? mid : p.y });
+    selWall = id; sel = null; mode = "items"; hover = null;
+  });
+}
+// the wall strip a door slides in: an inside wall, else the outside wall it sits in
+function stripFor(L, r) {
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+  const iw = P.walls(L, floor).find(w => P.contains({ x: w.x - .5, y: w.y - .5, w: w.w + 1, h: w.h + 1 }, cx, cy));
+  if (iw) return iw;
+  // an outside door slides along the inside face of the room it opens into, never into the corners
+  const near = (a, b) => Math.abs(a - b) < 1;
+  const room = L.rooms.find(m => r.w >= r.h
+    ? (near(m.y + m.h, r.y) || near(m.y, r.y + r.h)) && m.x < r.x + r.w && r.x < m.x + m.w
+    : (near(m.x + m.w, r.x) || near(m.x, r.x + r.w)) && m.y < r.y + r.h && r.y < m.y + m.h);
+  const b = room || L.blocks.find(b => P.contains(b, cx, cy)) || bounds(L);
+  return r.w >= r.h ? { x: b.x, y: r.y, w: b.w, h: r.h } : { x: r.x, y: b.y, w: r.w, h: b.h };
+}
+function doorGeom(id) {
+  const L = lvl(), found = L.doors.find(x => x.id === id); if (!found) return null;
+  const r = { ...found };   // a copy: a moved door's live object changes as it is dragged
+  const d = edits().doors.find(x => x.id === id);
+  const st = d && d.wall ? L.added.find(a => a.id === d.wall) : stripFor(L, r), h = r.w >= r.h;
+  const start = h ? r.x - st.x : r.y - st.y, len = h ? r.w : r.h, total = h ? st.w : st.h;
+  // windows in the same wall block the slide: the door stays in the gap between them
+  let lo = 0, hi = total;
+  for (const w of L.windows) {
+    const across = h ? Math.min(w.y + w.h, st.y + st.h) - Math.max(w.y, st.y) : Math.min(w.x + w.w, st.x + st.w) - Math.max(w.x, st.x);
+    if (across <= 0) continue;
+    const a = h ? w.x - st.x : w.y - st.y, b = a + (h ? w.w : w.h);
+    if (b <= start + .5) lo = Math.max(lo, b);
+    else if (a >= start + len - .5) hi = Math.min(hi, a);
+  }
+  return { r, h, start, len, total, lo, hi };
+}
+// a house door becomes an editable copy the first time you change it
+function editableDoor(id) {
+  const E = edits();
+  const own = E.doors.find(d => d.id === id); if (own) return own;
+  const b = lvl().doors.find(d => d.id === id); if (!b) return null;
+  E.removedDoors.push(id);
+  const d = { id: newId(), floor, from: id, x: b.x, y: b.y, w: b.w, h: b.h };
+  E.doors.push(d); selDoor = d.id; return d;
+}
+function placeDoor(d, g, start, len) {
+  const lo = g.lo ?? 0, hi = g.hi ?? g.total;
+  len = Math.min(Math.max(r2(len), 12), hi - lo);
+  start = Math.min(Math.max(r2(start), lo), hi - len);
+  if (d.wall) { d.dw = len; d.off = start; return; }
+  const base = g.h ? g.r.x - g.start : g.r.y - g.start;
+  if (g.h) { d.w = len; d.x = base + start; } else { d.h = len; d.y = base + start; }
+}
+const sameRect = (a, b) => ["x", "y", "w", "h"].every(k => Math.abs(a[k] - b[k]) < 0.6);
+function addDoor(p) {
+  const L = lvl(), d = doorAt(L, P.walls(L, floor), p); if (!d) return;
+  if (L.windows.some(w => P.overlaps(w, d))) return;   // never cut a door through a window
+  const own = L.added.find(a => P.contains({ x: a.x - .5, y: a.y - .5, w: a.w + 1, h: a.h + 1 }, d.x + d.w / 2, d.y + d.h / 2));
+  const door = own ? { wall: own.id, off: r2(own.o === "h" ? d.x - own.x : d.y - own.y), dw: Math.max(d.w, d.h) } : d;
+  mutate(() => { edits().doors.push({ ...door, id: newId(), floor }); mode = "items"; hover = null; });
+}
+function toggleRemove(wid, did) {
+  const E = edits(), L = lvl();
+  mutate(() => {
+    if (did) {
+      const d = L.doors.find(d => d.id === did);
+      if (d.base) E.removedDoors.push(did); else E.doors = E.doors.filter(x => x.id !== did);
+      return;
+    }
+    const w = P.walls(L, floor).find(w => w.id === wid);
+    const own = L.added.find(a => P.within(w, a));      // a piece of a wall you added: delete that wall
+    if (own) {
+      E.added = E.added.filter(a => a.id !== own.id); E.doors = E.doors.filter(d => d.wall !== own.id);
+      if (selWall === own.id) selWall = null;
+    }
+    else if (P.isRemoved(floor, E.removed, w)) E.removed = E.removed.filter(id => !(id.startsWith(floor + ":") && P.within(w, P.idRect(id))));
+    else E.removed = [...E.removed, wid];
+  });
+}
+function moveWall(a, at) {   // keep the wall, and its anchor, inside the room it splits
+  const pl = lvl().added.find(x => x.id === a.id);
+  a.at = Math.min(Math.max(r2(at), pl.min), pl.max);
+  if (a.o === "h") a.py = a.at + a.t / 2; else a.px = a.at + a.t / 2;
+}
+function act(a) {
+  if (a === "delwall") return mutate(() => {
+    const E = edits();
+    E.added = E.added.filter(w => w.id !== selWall); E.doors = E.doors.filter(d => d.wall !== selWall); selWall = null;
+  });
+  if (a === "deldoor") return mutate(() => {
+    const E = edits(), own = E.doors.some(d => d.id === selDoor);
+    if (own) E.doors = E.doors.filter(d => d.id !== selDoor); else E.removedDoors.push(selDoor);
+    selDoor = null;
+  });
+  if (a === "restore") return mutate(() => {
+    const E = edits(), keep = x => !x.startsWith(floor + ":");
+    const back = E.removedDoors.filter(x => !keep(x));
+    E.doors = E.doors.filter(d => !(d.from && back.includes(d.from)));   // the house door returns, its moved copy goes
+    E.removed = E.removed.filter(keep); E.removedDoors = E.removedDoors.filter(keep);
+  });
+  const pt = byPt(sel);
+  if (pt && a === "dup") return mutate(() => { const c = { ...pt, id: newId() }; placePoint(c, pt.x + 12, pt.y + 12); elec().push(c); sel = c.id; });
+  if (pt && a === "del") return mutate(() => { state.layouts[state.current].elec = elec().filter(p => p.id !== pt.id); sel = null; });
+  const it = byId(sel); if (!it) return;
+  if (a === "rotate" && !it.locked) mutate(() => { Object.assign(it, P.rotateItem(it)); confine(it) || keepInside(it); });
+  if (a === "dup") mutate(() => {
+    const c = { ...it, id: newId(), locked: false, x: it.x + 12, y: it.y + 12 }; items().push(c); sel = c.id;
+  });
+  if (a === "lock") mutate(() => { it.locked = !it.locked; });
+  if (a === "del") mutate(() => { state.layouts[state.current].items = items().filter(i => i.id !== it.id); sel = null; });
+}
+
+// ------------------------------------------------------------ events: plan
+const touches = new Map();   // pointers down on the plan, for pinch zoom
+const pinchState = () => {
+  const [a, b] = [...touches.values()];
+  return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+};
+svg.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (catOpen) { catOpen = false; syncSheets(); }
+  if (touches.size === 2) {   // second finger: stop whatever the first started and zoom instead
+    if (drag && !drag.pan && drag.moved) commit();
+    try { svg.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+    drag = { pinch: pinchState(), v: { ...view }, r: svg.getBoundingClientRect() };
+    svg.classList.remove("panning");
+    return;
+  }
+  if (touches.size > 2) return;
+  const t = e.target, p = toSvg(e);
+  const wd = t.closest(".wedit"), dd = t.closest(".dedit"), aw = t.closest(".awall"), ad = mode === "items" && t.closest(".adoor");
+  const g = mode === "items" && t.closest(".item"), pg = elecLayer() && t.closest(".pt");
+  if (wd || dd) return toggleRemove(wd && wd.dataset.w, dd && dd.dataset.d);
+  if (mode === "wallh" || mode === "wallv") return addWall(p);
+  if (mode === "door") return addDoor(p);
+  try { svg.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+  if (ad) {
+    selDoor = ad.dataset.door; sel = null; selWall = null;
+    drag = { door: selDoor, sx: p.x, sy: p.y, g: doorGeom(selDoor), moved: false };
+    render(); return;
+  }
+  if (pg) {
+    const pt = byPt(pg.dataset.pt);
+    sel = pt.id; selWall = null; selDoor = null;
+    drag = { pt: pt.id, ox: p.x - pt.x, oy: p.y - pt.y, moved: false };
+    render(); return;
+  }
+  if (aw && !g && mode === "items") {
+    const a = edits().added.find(a => a.id === aw.dataset.wall);
+    selWall = a.id; sel = null; selDoor = null;
+    drag = { wall: a.id, sx: p.x, sy: p.y, at: a.at, moved: false };
+    render(); return;
+  }
+  if (g) { selWall = null; selDoor = null;
+    const it = byId(g.dataset.id);
+    sel = it.id;
+    const p = toSvg(e);
+    drag = it.locked ? null : { id: it.id, ox: p.x - it.x, oy: p.y - it.y, moved: false };
+    render();
+  } else {
+    drag = { pan: true, cx: e.clientX, cy: e.clientY, v: { ...view }, k: 1 / svg.getScreenCTM().a, moved: false };
+    svg.classList.add("panning");
+  }
+});
+svg.addEventListener("pointermove", e => {
+  if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (drag && drag.pinch) {
+    if (touches.size < 2) return;
+    const p0 = drag.pinch, p = pinchState(), v = drag.v, r = drag.r;
+    const k0 = v.w / r.width, w = Math.min(Math.max(v.w * p0.d / p.d, 40), 2400), k = w / r.width;
+    const wx = v.x + (p0.x - r.left) * k0, wy = v.y + (p0.y - r.top) * k0;   // plan point under the fingers
+    setView({ x: wx - (p.x - r.left) * k, y: wy - (p.y - r.top) * k, w, h: v.h * w / v.w });
+    if (sel || elecLayer()) renderPlan();
+    return;
+  }
+  if (!drag) {
+    if (mode !== "items" && mode !== "remove") { hover = toSvg(e); renderPlan(); }
+    return;
+  }
+  if (drag.door) {
+    const p = toSvg(e), g = drag.g;
+    if (!drag.moved) { snapshot(); drag.moved = true; drag.d = editableDoor(drag.door); }
+    placeDoor(drag.d, g, g.start + (g.h ? p.x - drag.sx : p.y - drag.sy), g.len);
+    renderPlan(); renderInspector(); return;
+  }
+  if (drag.pt) {
+    const pt = byPt(drag.pt), p = toSvg(e);
+    if (!drag.moved) { snapshot(); drag.moved = true; }
+    placePoint(pt, p.x - drag.ox, p.y - drag.oy);
+    renderPlan(); renderInspector(); return;
+  }
+  if (drag.wall) {
+    const a = edits().added.find(a => a.id === drag.wall), p = toSvg(e);
+    if (!drag.moved) { snapshot(); drag.moved = true; }
+    moveWall(a, drag.at + (a.o === "h" ? p.y - drag.sy : p.x - drag.sx));
+    renderPlan(); renderInspector(); return;
+  }
+  if (drag.pan) {
+    if (Math.abs(e.clientX - drag.cx) + Math.abs(e.clientY - drag.cy) > 3) drag.moved = true;
+    setView({ ...drag.v, x: drag.v.x - (e.clientX - drag.cx) * drag.k, y: drag.v.y - (e.clientY - drag.cy) * drag.k });
+    return;
+  }
+  const it = byId(drag.id), p = toSvg(e);
+  if (!drag.moved) { snapshot(); drag.moved = true; }
+  const prev = { x: it.x, y: it.y };
+  it.x = Math.round(p.x - drag.ox); it.y = Math.round(p.y - drag.oy);
+  // pointer in a wall or outside: press up against the edge of the room it was in
+  const pf = P.footprint({ ...it, ...prev });
+  if (!confine(it, p.x, p.y) && !confine(it, pf.x + pf.w / 2, pf.y + pf.h / 2)) Object.assign(it, prev);
+  Object.assign(it, P.snapRect(P.footprint(it), roomFor(P.footprint(it)), 3));
+  renderPlan(); renderInspector();
+});
+function pointerEnd(e) {
+  touches.delete(e.pointerId);
+  if (drag && drag.pinch) { if (!touches.size) drag = null; return; }
+  if (drag && drag.pan && !drag.moved && (sel || selWall || selDoor)) { sel = null; selWall = null; selDoor = null; render(); }
+  if (drag && !drag.pan && drag.moved) commit();
+  drag = null; svg.classList.remove("panning");
+}
+svg.addEventListener("pointerup", pointerEnd);
+svg.addEventListener("pointercancel", pointerEnd);
+svg.addEventListener("pointerleave", () => { if (hover) { hover = null; renderPlan(); } });
+svg.addEventListener("wheel", e => {
+  e.preventDefault();
+  const p = toSvg(e);
+  zoom(Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), p.x, p.y);
+  if (sel || elecLayer()) renderPlan();   // markers keep their screen size
+}, { passive: false });
+svg.addEventListener("dragover", e => e.preventDefault());
+svg.addEventListener("drop", e => {
+  e.preventDefault();
+  const k = e.dataTransfer.getData("text/plain");
+  const ek = k.match(/^e(\d+):(\d+)$/);
+  if (ek) return addPoint(P.ELEC_CATALOG[+ek[1]][1][+ek[2]], toSvg(e));
+  if (!/^\d+:\d+$/.test(k)) return;
+  const [si, i] = k.split(":").map(Number);
+  addItem(P.CATALOG[si][1][i], toSvg(e));
+});
+
+// ------------------------------------------------------------ events: panels
+$("#catalog").addEventListener("click", e => {
+  if (e.target.closest("[data-close]")) { catOpen = false; return syncSheets(); }
+  const b = e.target.closest(".cat"); if (!b) return;
+  catOpen = false;
+  if (b.dataset.ecat) { const [si, i] = b.dataset.ecat.split(":").map(Number); return addPoint(P.ELEC_CATALOG[si][1][i]); }
+  const [si, i] = b.dataset.cat.split(":").map(Number);
+  if (elecLayer()) { mode = "items"; renderCatList(); }
+  addItem(P.CATALOG[si][1][i]);
+});
+$("#catalog").addEventListener("input", e => { if (e.target.id === "catq") renderCatList(e.target.value); });
+$("#addbtn").onclick = () => { catOpen = true; syncSheets(); };
+$("#catalog").addEventListener("dragstart", e => {
+  const b = e.target.closest(".cat"); if (b) e.dataTransfer.setData("text/plain", b.dataset.ecat ? "e" + b.dataset.ecat : b.dataset.cat);
+});
+$("#tools").addEventListener("click", e => {
+  const b = e.target.closest("[data-mode]"); if (!b) return;
+  mode = b.dataset.mode; sel = null; selWall = null; selDoor = null; hover = null; renderCatList(); render();
+});
+$("#doorw").addEventListener("change", e => { doorW = +e.target.value; mode = "door"; render(); });
+$("#floors").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  floor = b.dataset.floor; sel = null; selWall = null; selDoor = null; renderFloors(); fit(); render();
+});
+$("#inspector").addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (b) act(b.dataset.act);
+});
+$("#inspector").addEventListener("change", e => {
+  const t = e.target;
+  if (selDoor && (t.dataset.dside || t.dataset.dw)) {
+    const g = doorGeom(selDoor), v = P.parseLen(t.value);
+    if (!g || v === null) return renderInspector();
+    return mutate(() => {
+      const d = editableDoor(selDoor);
+      if (t.dataset.dw) placeDoor(d, g, g.start, v);
+      else placeDoor(d, g, t.dataset.dside === "a" ? v : g.total - v - g.len, g.len);
+    });
+  }
+  if (selWall && (t.dataset.wside || t.dataset.wt)) {
+    const a = edits().added.find(a => a.id === selWall), pl = lvl().added.find(x => x.id === selWall);
+    const v = P.parseLen(t.value);
+    if (!a || !pl || v === null) return renderInspector();
+    const start = pl.min - 12, end = pl.max + 12 + a.t;
+    return mutate(() => {
+      if (t.dataset.wt) { a.t = Math.min(Math.max(r2(v), 2), 12); moveWall(a, a.at); }
+      else moveWall(a, t.dataset.wside === "a" ? start + v : end - v - a.t);
+    });
+  }
+  const pt = byPt(sel);
+  if (pt) return mutate(() => {
+    if (t.id === "e-name") pt.name = t.value.trim() || pt.name;
+    if (t.id === "e-h") pt.h = t.value.trim();
+    if (t.id === "e-notes") pt.notes = t.value.trim();
+    if (t.id === "e-k") pt.k = t.value;
+    if (t.id === "e-f") {
+      const wasSwitch = pt.f === "switch"; pt.f = t.value;
+      if (wasSwitch !== (pt.f === "switch")) pt.k = pt.f === "switch" ? "newswitch" : "add";   // a switch and a light have different statuses
+      placePoint(pt, pt.x, pt.y);
+    }
+  });
+  const it = byId(sel); if (!it) return;
+  if (t.id === "f-name") return mutate(() => { it.name = t.value.trim() || it.name; });
+  if (t.id === "f-swap") {
+    const alt = P.alternatives(it.kind)[+t.value];
+    if (!alt) return;
+    const f = P.footprint(it), room = parked(it) ? side(P.LEVELS[floor]) : roomFor(f);
+    return mutate(() => { delete it.soft; Object.assign(it, P.swapItem(it, alt, room)); keepInside(it); });
+  }
+  const v = P.parseLen(t.value);
+  if (v === null || (t.id !== "f-name" && !t.dataset.gap && v < 1)) { renderInspector(); return; }
+  const MAX = 600;   // 50 ft: nothing in this house is bigger
+  if (t.id === "f-w") return mutate(() => { it.w = Math.min(r2(v), MAX); confine(it) || keepInside(it); });
+  if (t.id === "f-d") return mutate(() => { it.d = Math.min(r2(v), MAX); confine(it) || keepInside(it); });
+  if (t.id === "f-h") return mutate(() => { it.ht = Math.min(r2(v), 120); });
+  if (t.dataset.gap) mutate(() => {
+    const f = P.footprint(it), room = roomFor(f);
+    ({ left: () => it.x = room.x + v, right: () => it.x = room.x + room.w - v - f.w,
+       top: () => it.y = room.y + v, bottom: () => it.y = room.y + room.h - v - f.h })[t.dataset.gap]();
+    it.x = r2(it.x); it.y = r2(it.y);
+  });
+});
+/* ↑/↓ in a size box steps it 1″ (Shift 12″, Alt ½″) and applies at once,
+ * keeping the cursor in the box so the key can be held down. */
+$("#inspector").addEventListener("keydown", e => {
+  const t = e.target, dir = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+  if (!dir || t.type !== "text" || t.id === "f-name" || t.id.startsWith("e-") || e.metaKey || e.ctrlKey) return;
+  const v = P.parseLen(t.value); if (v === null) return;
+  e.preventDefault();
+  const id = t.id, step = e.shiftKey ? 12 : e.altKey ? 0.5 : 1;
+  t.value = String(Math.max(0, r2(v + dir * step)));
+  t.dispatchEvent(new Event("change", { bubbles: true }));
+  const n = document.getElementById(id);
+  if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
+});
+document.addEventListener("keydown", e => {
+  if (e.target.closest && e.target.closest("input,select,textarea")) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+    e.preventDefault();
+    if (undo.length) { state = JSON.parse(undo.pop()); if (sel && !byId(sel) && !byPt(sel)) sel = null; commit(); }
+    return;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "Escape") { catOpen = false; mode = "items"; hover = null; sel = null; selWall = null; selDoor = null; render(); return; }
+  if (selDoor) {
+    const g = doorGeom(selDoor), st = e.shiftKey ? 12 : 1;
+    const dv = g && ({ ArrowLeft: -st, ArrowUp: -st, ArrowRight: st, ArrowDown: st }[e.key]);
+    const fits = g && (g.h ? /Left|Right/.test(e.key) : /Up|Down/.test(e.key));
+    if (dv && fits) { e.preventDefault(); mutate(() => placeDoor(editableDoor(selDoor), g, g.start + dv, g.len)); }
+    else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); act("deldoor"); }
+    return;
+  }
+  const wa = selWall && edits().added.find(a => a.id === selWall);
+  if (wa) {
+    const st = e.shiftKey ? 12 : 1;
+    const dv = { ArrowLeft: -st, ArrowUp: -st, ArrowRight: st, ArrowDown: st }[e.key];
+    const fits = wa.o === "h" ? /Up|Down/.test(e.key) : /Left|Right/.test(e.key);
+    if (dv && fits) { e.preventDefault(); mutate(() => moveWall(wa, wa.at + dv)); }
+    else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); act("delwall"); }
+    return;
+  }
+  const pt = byPt(sel);
+  if (pt) {
+    const st = e.shiftKey ? 12 : 1, mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key];
+    if (mv) { e.preventDefault(); mutate(() => placePoint(pt, pt.x + mv[0], pt.y + mv[1])); }
+    else if (e.key === "d" || e.key === "D") act("dup");
+    else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); act("del"); }
+    return;
+  }
+  const it = byId(sel); if (!it) return;
+  const step = e.shiftKey ? 12 : 1;
+  const mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  if (mv && !it.locked) {
+    e.preventDefault();
+    mutate(() => {
+      const prev = { x: it.x, y: it.y };
+      it.x += mv[0]; it.y += mv[1];
+      if (!confine(it)) Object.assign(it, prev);
+    });
+  }
+  else if (e.key === "r" || e.key === "R") act("rotate");
+  else if (e.key === "d" || e.key === "D") act("dup");
+  else if ((e.key === "Delete" || e.key === "Backspace") && !it.locked) { e.preventDefault(); act("del"); }
+});
+
+// ------------------------------------------------------------ events: layouts
+$("#layout").addEventListener("change", e => { state.current = e.target.value; sel = null; commit(); });
+function askName(msg, def) {
+  const n = (prompt(msg, def) || "").trim();
+  if (!n) return null;
+  if (state.layouts[n]) { alert(`There is already a layout called “${n}”.`); return null; }
+  return n;
+}
+$("#copy").onclick = () => {
+  const n = askName("Name for the new layout:", `Option ${Object.keys(state.layouts).length}`);
+  if (n) mutate(() => { state.layouts[n] = JSON.parse(JSON.stringify(state.layouts[state.current])); state.current = n; });
+};
+$("#rename").onclick = () => {
+  const n = askName("New name:", state.current);
+  if (n) mutate(() => { state.layouts[n] = state.layouts[state.current]; delete state.layouts[state.current]; state.current = n; });
+};
+$("#del").onclick = () => {
+  if (Object.keys(state.layouts).length < 2) return alert("This is the only layout. Copy it first if you want to start over.");
+  if (confirm(`Delete layout “${state.current}”? (⌘Z undoes this)`)) mutate(() => {
+    delete state.layouts[state.current]; state.current = Object.keys(state.layouts)[0]; sel = null;
+  });
+};
+$("#reset").onclick = () => {
+  if (confirm(`Reset “${state.current}” to the house as it is today: furniture, walls, lights and outlets? (⌘Z undoes this)`))
+    mutate(() => { const l = state.layouts[state.current]; l.items = P.currentItems(); l.elec = elecToday(); delete l.walls; sel = null; selWall = null; });
+};
+$("#export").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 1)], { type: "application/json" }));
+  a.download = `austin-st-layouts-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click(); URL.revokeObjectURL(a.href);
+};
+$("#import").onclick = () => $("#file").click();
+$("#file").onchange = async e => {
+  const file = e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  try {
+    const s = JSON.parse(await file.text());
+    if (!valid(s)) throw new Error("not a planner file");
+    if (confirm(`Replace your layouts with the ${Object.keys(s.layouts).length} in this file? (⌘Z undoes this)`)) {
+      mutate(() => { state = repair(s); sel = null; });
+    }
+  } catch (err) { alert("Couldn't read that file: " + err.message); }
+};
+$("#zin").onclick = () => { zoom(1 / 1.25); renderPlan(); };
+$("#zout").onclick = () => { zoom(1.25); renderPlan(); };
+$("#fit").onclick = () => { fit(); renderPlan(); };
+window.addEventListener("resize", () => { fit(); renderPlan(); });
+
+renderFloors(); renderCatalog(); fit(); render();
+</script>
+</body>
+</html>
