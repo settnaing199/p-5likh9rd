@@ -264,3 +264,7 @@ svg.plan.tool { cursor: crosshair }
   .files .inner { padding: 0 14px }
   .file-thumb { height: 150px }
 }
+.type-ico { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: #4a4e55; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+.cat .type-ico { width: 28px; height: 28px; padding: 4px; border-radius: 7px; background: #f4f1ea }
+.with-icons { display: flex; align-items: center; gap: 8px }
+.select.with-icons [data-slot="select-value"] { flex: 1; text-align: left }

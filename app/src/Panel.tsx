@@ -11,7 +11,7 @@ import {
   bounds, confine, kindName, level, newId, P, placePoint, r2, spaceAt,
   type Door, type Item, type Layout, type Point, type Rect, type Tool,
 } from "./core"
-import { ECOL, glyph, marker } from "./glyphs"
+import { ECOL, glyph, marker, typeIcon } from "./glyphs"
 import { gapsFor, planView } from "./Plan"
 import { edit, transact, ui, useUI } from "./store"
 
@@ -121,11 +121,19 @@ function TextInput({ label, value, onCommit, multiline }: { label: string; value
   </Field>
 }
 
-function Choice<T extends string>({ label, value, items, onChange }: { label: string; value: T; items: { value: T; label: string }[]; onChange: (v: T) => void }) {
+const TypeIcon = ({ f }: { f: string }) =>
+  <svg className="type-ico" viewBox="0 0 24 24" aria-hidden="true"><g dangerouslySetInnerHTML={{ __html: typeIcon(f) }} /></svg>
+
+function Choice<T extends string>({ label, value, items, onChange, icons }: {
+  label: string; value: T; items: { value: T; label: string }[]; onChange: (v: T) => void
+  /** Show each option's light or outlet icon beside it. */
+  icons?: boolean
+}) {
   return <Select value={value} onValueChange={v => { if (v) onChange(v as T) }} items={items}>
     <SelectLabel className="label">{label}</SelectLabel>
-    <SelectTrigger className="select"><SelectValue /></SelectTrigger>
-    <SelectContent>{items.map(i => <SelectItem key={i.value} value={i.value}>{i.label}</SelectItem>)}</SelectContent>
+    <SelectTrigger className={`select${icons ? " with-icons" : ""}`}>{icons && <TypeIcon f={value} />}<SelectValue /></SelectTrigger>
+    <SelectContent>{items.map(i => <SelectItem key={i.value} value={i.value} className={icons ? "with-icons" : undefined}>
+      {icons && <TypeIcon f={i.value} />}{i.label}</SelectItem>)}</SelectContent>
   </Select>
 }
 
@@ -211,7 +219,7 @@ function ElecPanel({ layout }: { layout: Layout }) {
     {(P.ELEC_CATALOG as [string, ElecEntry[]][]).map(([g, list]) => <Section key={g} title={`Add ${g.toLowerCase()}`}>
       <div className="cat-list">{list.map(e => (
         <button key={e[0]} type="button" className="cat" onClick={() => add(e)}>
-          <Marker p={{ k: e[2] === "switch" ? "newswitch" : "add", f: e[2], layer: e[1] }} /><span className="cn">{e[0]}</span>
+          <TypeIcon f={e[2]} /><span className="cn">{e[0]}</span>
         </button>
       ))}</div>
     </Section>)}
@@ -222,7 +230,9 @@ function ElecPanel({ layout }: { layout: Layout }) {
 function PointPanel({ p, layout }: { p: Point; layout: Layout }) {
   const L = level(p.floor, layout.walls)
   const set = (n: Point) => transact(() => edit.setPoint(layout.id, n))
-  const types = Object.entries((p.layer === "light" ? P.LIGHT_TYPES : P.OUTLET_TYPES) as Record<string, string>).map(([value, label]) => ({ value, label }))
+  // "ceiling" is an older name for "flush": list it only for a point that still uses it
+  const types = Object.entries((p.layer === "light" ? P.LIGHT_TYPES : P.OUTLET_TYPES) as Record<string, string>)
+    .filter(([value]) => value !== "ceiling" || p.f === "ceiling").map(([value, label]) => ({ value, label }))
   const statuses = Object.entries(P.STATUS[p.layer] as Record<string, string>).map(([value, label]) => ({ value, label }))
   const room = P.roomAt(L, p.x, p.y)
   const hidden = (P.elecProblems(layout.elec.filter(x => x.floor === p.floor), layout.items.filter(i => i.floor === p.floor)) as Map<string, string[]>).get(p.id)
@@ -233,7 +243,7 @@ function PointPanel({ p, layout }: { p: Point; layout: Layout }) {
     </div>
     {hidden && <p className="warn">{hidden.join(", ")}.</p>}
     <TextInput label="Name" value={p.name} onCommit={name => set({ ...p, name: name || "Untitled" })} />
-    <Choice label="Type" value={p.f} items={types} onChange={f => set(placePoint(L, { ...p, f }, p.x, p.y))} />
+    <Choice label="Type" value={p.f} items={types} icons onChange={f => set(placePoint(L, { ...p, f }, p.x, p.y))} />
     <Choice label="Status" value={p.k} items={statuses} onChange={k => set({ ...p, k })} />
     <TextInput label="Height" value={p.h} onCommit={h => set({ ...p, h })} />
     <TextInput label="Notes" value={p.notes} multiline onCommit={notes => set({ ...p, notes })} />
