@@ -268,3 +268,5 @@ svg.plan.tool { cursor: crosshair }
 .cat .type-ico { width: 28px; height: 28px; padding: 4px; border-radius: 7px; background: #f4f1ea }
 .with-icons { display: flex; align-items: center; gap: 8px }
 .select.with-icons [data-slot="select-value"] { flex: 1; text-align: left }
+.ghost-pts { pointer-events: none }
+.ghost-pts circle { fill: none; stroke: #b4b0a7; stroke-width: 1 }

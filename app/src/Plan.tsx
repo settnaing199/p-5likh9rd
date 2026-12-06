@@ -282,6 +282,12 @@ export function Plan({ layout, readOnly = false }: { layout: Layout; readOnly?: 
           <ItemShape key={it.id} it={it} selected={sel?.id === it.id} bad={u.mode === "furniture" && probs.has(it.id)} />
         ))}
       </g>
+      {/* While arranging furniture, lights show as small outlines so you can work around them. */}
+      {u.mode === "furniture" && <g className="ghost-pts" aria-hidden="true">
+        {points.filter(p => p.layer === "light" && p.f !== "switch").map(p => <g key={p.id} transform={`translate(${p.x} ${p.y}) scale(${pxPerIn})`}>
+          <circle r="5" />
+        </g>)}
+      </g>}
       {u.mode === "furniture" && sel?.type === "item" && (() => {
         const it = items.find(i => i.id === sel.id)
         return it ? <Dims it={it} L={lv} items={items} pxPerIn={pxPerIn} fs={fs} /> : null
