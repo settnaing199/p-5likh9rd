@@ -131,7 +131,7 @@ export function FilesPage({ onRename }: { onRename: (id: string) => void }) {
         <h2 id="files-h">Files</h2>
         <div className="spacer" />
         <Button onClick={() => fileInput.current?.click()}>Open from computer</Button>
-        <Button onClick={() => download(exportPlan(), "austin-st-plan")}>Download all</Button>
+        <Button onClick={() => download(exportPlan(), "house-plan")}>Download all</Button>
       </header>
       <ul className="file-grid">
         {files.map(f => {

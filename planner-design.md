@@ -1,7 +1,7 @@
-# Austin St layout planner — design
+# House layout planner — design
 
 ## Why
-Plan the renovation and furnishing of 61-32 Austin St at real size: try where
+Plan the renovation and furnishing of the house at real size: try where
 toilets, showers, tubs, kitchen pieces and furniture go before paying for it.
 
 ## Goals

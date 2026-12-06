@@ -1,4 +1,4 @@
-/* Geometry, house data and catalog for the Austin St layout planner.
+/* Geometry, house data and catalog for the house layout planner.
  * Units: inches. Plan coordinates: x from the left interior wall (facing the
  * house from the street), y downward from the rear, so the street side is at
  * the bottom like the CubiCasa plans. House numbers come from

@@ -134,7 +134,7 @@ function Brand() {
   return <div className="brand">
     <svg viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="currentColor" />
       <path d="M7 12.5 13 7.5l6 5V19H7z" fill="none" stroke="var(--paper)" strokeWidth="1.6" strokeLinejoin="round" /></svg>
-    <h1>61-32 Austin St</h1>
+    <h1>House planner</h1>
   </div>
 }
 

@@ -1,6 +1,6 @@
-# Austin St planner
+# House planner
 
-The layout planner for 61-32 Austin St. See `../AGENTS.md` for the layout of the repo and `public/agents.md` for the agent API.
+The house layout planner. See `../AGENTS.md` for the layout of the repo and `public/agents.md` for the agent API.
 
 - `src/core.ts` – types, cleaning of incoming data, geometry helpers over `../planner-core.js`
 - `src/store.ts` – the Yjs document (layouts, items, lights, walls), undo, files and copy links

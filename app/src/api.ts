@@ -136,7 +136,7 @@ function status(layer: "light" | "outlet", s: string | undefined, f: string) {
 export const planner = {
   /** What the planner is and how to use this API. */
   help: () => [
-    "Austin St planner API. Lengths: inches or text (3' 6\"). Floors: b, f1, f2.",
+    "House planner API. Lengths: inches or text (3' 6\"). Floors: b, f1, f2.",
     "Read: state(), layouts(), rooms(floor?), catalog(), check(floor?).",
     "Furniture: addItem({ catalog: 'Queen bed', room: 'Primary Bedroom', x?, y?, rot? }), moveItem(ref, { room?, x, y }), updateItem(ref, { name?, w?, d?, rot? }), rotateItem(ref), removeItem(ref).",
     "Lights and outlets: addPoint({ type: 'Ceiling light', room: 'Kitchen', x?, y?, status? }), updatePoint(ref, {...}), removePoint(ref).",

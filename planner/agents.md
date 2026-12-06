@@ -1,6 +1,6 @@
-# Austin St planner: guide for AI agents
+# House planner: guide for AI agents
 
-The planner is a floor plan of 61-32 Austin St (Queens): three floors (basement `b`, 1st floor `f1`, 2nd floor `f2`), with furniture, lights, outlets and walls. A plan is like a folder of docs: it holds several **files** (options such as "Open kitchen"). The page shows the list of files, and opening one shows it in the editor. The API calls files **layouts**.
+The planner is a floor plan of the house: three floors (basement `b`, 1st floor `f1`, 2nd floor `f2`), with furniture, lights, outlets and walls. A plan is like a folder of docs: it holds several **files** (options such as "Open kitchen"). The page shows the list of files, and opening one shows it in the editor. The API calls files **layouts**.
 
 Edits go into a shared document. Everyone with the plan's link sees them live, and **Undo** takes them back, so an agent's changes are as safe as a person's.
 

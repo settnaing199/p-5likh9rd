@@ -1,6 +1,6 @@
-# 61-32 Austin St site
+# House site
 
-GitHub Pages site for the house at 61-32 Austin St, served from `main` at the repo root.
+GitHub Pages site for the house, served from `main` at the repo root.
 
 | Path | What |
 | --- | --- |

@@ -1,8 +1,8 @@
-# Austin St layout planner Implementation Plan
+# House layout planner Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
-**Goal:** A to-scale drag-and-drop floor planner for 61-32 Austin St (planner.html).
+**Goal:** A to-scale drag-and-drop floor planner for the house (planner.html).
 **Architecture:** Pure geometry + house data in `planner-core.js` (UMD, works in browser and Node), UI in `planner.html` (plain JS + SVG, 1 unit = 1 inch). Plan coordinates: x = inches from left interior wall, y = inches down from the rear (house y flipped so the street is at the bottom, like the CubiCasa plans).
 **Tech Stack:** HTML/SVG/vanilla JS, `node --test` for core tests. No installs.
 **Spec:** `planner-design.md`
