@@ -94,7 +94,7 @@ export default function App() {
       </FloorPlanRoot>
       {issues > 0 && <p className="chip" role="status">{issues === 1 ? "1 thing needs" : `${issues} things need`} a look on this floor</p>}
       <div className="zoom">
-        <Button aria-pressed={u.hideFurniture} onClick={toggleFurniture}>{u.hideFurniture ? "Show furniture" : "Hide furniture"}</Button>
+        <Button aria-pressed={u.hideFurniture} onClick={toggleFurniture}>{u.hideFurniture ? "Show items" : "Hide items"}</Button>
         <Button aria-label="Zoom in" onClick={() => dispatchEvent(new CustomEvent("plan-view", { detail: "in" }))}>+</Button>
         <Button aria-label="Zoom out" onClick={() => dispatchEvent(new CustomEvent("plan-view", { detail: "out" }))}>−</Button>
         <Button onClick={() => dispatchEvent(new CustomEvent("plan-view", { detail: "fit" }))}>Fit</Button>
