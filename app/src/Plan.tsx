@@ -138,9 +138,45 @@ export function Plan({ layout, readOnly = false }: { layout: Layout; readOnly?: 
     transact(() => { if (d.base) edit.removeDoor(layout.id, did); else edit.delDoor(layout.id, did) })
   }
 
+  /* Slide a door along its wall so its middle follows p. A door the house came
+   * with is closed and reopened as a moved door, so "Put back" still works.
+   * Returns the id of the door being dragged. */
+  function moveDoor(did: string, p: { x: number; y: number }) {
+    const cur = lv.doors.find((x: Door & Rect) => x.id === did) as (Door & Rect & { base?: boolean }) | undefined
+    if (!cur) return
+    const horiz = cur.w >= cur.h, len = horiz ? cur.w : cur.h
+    const own = cur.base ? undefined : layout.walls.doors.find(x => x.id === did)
+    if (own?.wall) {
+      const w = lv.added.find((a: Rect & { id: string }) => a.id === own.wall); if (!w) return
+      const off = r2(Math.min(Math.max((horiz ? p.x - w.x : p.y - w.y) - len / 2, 0), (horiz ? w.w : w.h) - len))
+      transact(() => edit.setDoor(layout.id, { ...own, off }))
+      return did
+    }
+    const cx = cur.x + cur.w / 2, cy = cur.y + cur.h / 2
+    const track = iw.find(w => P.contains({ x: w.x - 1, y: w.y - 1, w: w.w + 2, h: w.h + 2 }, cx, cy)) ?? (() => {
+      // an outside wall: the room it opens into sets how far it can slide
+      const r = lv.rooms.find((r: Rect) => horiz
+        ? cx > r.x && cx < r.x + r.w && (Math.abs(r.y - (cur.y + cur.h)) < 2 || Math.abs(r.y + r.h - cur.y) < 2)
+        : cy > r.y && cy < r.y + r.h && (Math.abs(r.x - (cur.x + cur.w)) < 2 || Math.abs(r.x + r.w - cur.x) < 2))
+      return r && (horiz ? { x: r.x, y: cur.y, w: r.w, h: cur.h } : { x: cur.x, y: r.y, w: cur.w, h: r.h })
+    })()
+    if (!track) return
+    const at = P.doorIn(track, p.x, p.y, len) as Rect
+    const next = horiz ? { x: r2(at.x), y: cur.y, w: cur.w, h: cur.h } : { x: cur.x, y: r2(at.y), w: cur.w, h: cur.h }
+    if (lv.windows.some((win: Rect) => P.overlaps(win, next))) return did
+    if (cur.base) {
+      const moved: Door = { id: newId(), floor: u.floor, ...next, from: did }
+      transact(() => { edit.removeDoor(layout.id, did); edit.setDoor(layout.id, moved) })
+      ui.set({ sel: { type: "door", id: moved.id } })
+      return moved.id
+    }
+    transact(() => edit.setDoor(layout.id, { ...own!, ...next }))
+    return did
+  }
+
   // ------------------------------------------------------------ pointer
   type Drag = {
-    kind: "item" | "point" | "wall" | "pan" | "tool"; id?: string; moved: boolean
+    kind: "item" | "point" | "wall" | "door" | "pan" | "tool"; id?: string; moved: boolean
     client: { x: number; y: number }; off: { x: number; y: number }; startView?: View; hit?: string
   }
   const drag = useRef<Drag | null>(null)
@@ -174,7 +210,7 @@ export function Plan({ layout, readOnly = false }: { layout: Layout; readOnly?: 
       return
     }
     if (type === "wall") { select({ type: "wall", id }); drag.current = { kind: "wall", id, ...base }; return }
-    if (type === "door") { select({ type: "door", id }); drag.current = { kind: "pan", ...base, startView: viewRef.current! }; return }
+    if (type === "door") { select({ type: "door", id }); drag.current = { kind: "door", id, ...base }; return }
     drag.current = { kind: "pan", ...base, startView: viewRef.current! }
   }
 
@@ -195,7 +231,7 @@ export function Plan({ layout, readOnly = false }: { layout: Layout; readOnly?: 
     if (!d.moved) {
       if (Math.hypot(e.clientX - d.client.x, e.clientY - d.client.y) < 4) return
       d.moved = true
-      if (d.kind === "item" || d.kind === "point" || d.kind === "wall") { history.stopCapturing(); history.captureTimeout = 1e9 }
+      if (d.kind !== "pan" && d.kind !== "tool") { history.stopCapturing(); history.captureTimeout = 1e9 }
     }
     if (d.kind === "pan" || d.kind === "tool") {
       touched.current = true
@@ -218,6 +254,8 @@ export function Plan({ layout, readOnly = false }: { layout: Layout; readOnly?: 
       if (!a || !pl) return
       const at = Math.min(Math.max(r2((a.o === "h" ? p.y : p.x) - a.t / 2), pl.min), pl.max)
       transact(() => edit.setWall(layout.id, { ...a, at, ...(a.o === "h" ? { py: at + a.t / 2 } : { px: at + a.t / 2 }) }))
+    } else if (d.kind === "door") {
+      const id = moveDoor(d.id!, p); if (id) d.id = id
     }
   }
 

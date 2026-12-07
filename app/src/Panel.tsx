@@ -258,7 +258,7 @@ function PointPanel({ p, layout }: { p: Point; layout: Layout }) {
 
 // ---------------------------------------------------------------- walls
 const TOOLS: { value: Tool; label: string; hint: string }[] = [
-  { value: "select", label: "Select", hint: "Click a wall you added to move or delete it, or a door to change it." },
+  { value: "select", label: "Select", hint: "Drag a door to slide it along its wall. Click a wall you added to move or delete it." },
   { value: "wall-h", label: "Wall ─", hint: "Click inside a room to add a wall running left to right across it." },
   { value: "wall-v", label: "Wall │", hint: "Click inside a room to add a wall running front to back across it." },
   { value: "door", label: "Door", hint: "Click on a wall to cut a door into it." },
@@ -289,8 +289,8 @@ function WallsPanel({ layout }: { layout: Layout }) {
       <p className="muted">{P.fmtLen(sw.t)} thick · drag it to move it</p>
       <div className="row"><Button className="danger" onClick={() => { transact(() => edit.delWall(layout.id, sw.id)); ui.set({ sel: null }) }}>Delete wall</Button></div>
     </Section>}
-    {sd && <Section title={sd.base ? "Door" : "Door you added"}>
-      <p className="muted">{P.fmtLen(Math.max(sd.w, sd.h))} wide</p>
+    {sd && <Section title={sd.base || sd.from ? "Door" : "Door you added"}>
+      <p className="muted">{P.fmtLen(Math.max(sd.w, sd.h))} wide · drag it to slide it along the wall</p>
       <div className="row"><Button className="danger" onClick={() => {
         transact(() => { if (sd.base) edit.removeDoor(layout.id, sd.id); else edit.delDoor(layout.id, sd.id) }); ui.set({ sel: null })
       }}>Remove door</Button></div>
