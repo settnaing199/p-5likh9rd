@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react"
+import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import { Button } from "@ui-sdk/react/button"
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@ui-sdk/react/dialog"
 import { Field, FieldLabel } from "@ui-sdk/react/field"
@@ -55,6 +55,8 @@ export default function App() {
   useEffect(() => onPeople(n => toast(`${n} joined`), () => {}), [])
   useEffect(() => { if (s.note) toast(s.note) }, [s.note])
   const [view, setView] = useState("Plan")
+  const [showPreviews, setShowPreviews] = useState(false)
+  const planClicks = useRef(0)
   const preview = view !== "Plan"
   if (u.page === "files" && preview) setView("Plan")
   useKeys(preview ? undefined : layout?.id)
@@ -90,7 +92,11 @@ export default function App() {
     (issues ? ` · ${issues} need a look` : "") + (selName ? ` · selected: ${selName} (${u.sel!.id})` : "") +
     " · actions take the same arguments as window.planner; call help for a guide"
 
-  return <div className={preview ? "app viewing" : "app"}>
+  return <div className={preview ? "app viewing" : "app"} onClickCapture={e => {
+    if (showPreviews) return
+    if (!(e.target instanceof Element && e.target.closest("[data-plan-button]"))) planClicks.current = 0
+    else if (++planClicks.current === 5) setShowPreviews(true)
+  }}>
     <header className="top">
       <button className="back" onClick={() => ui.set({ page: "files", sel: null, tool: "select" })} title="All files" aria-label="All files">
         <svg viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="currentColor" />
@@ -109,7 +115,9 @@ export default function App() {
       </SegmentedControl>
       <SegmentedControl aria-label="View" className="seg views" value={view} onValueChange={v => v && setView(v)}>
         <SegmentedControlIndicator />
-        {["Plan", "3D", "Walk"].map(v => <SegmentedControlItem key={v} value={v}>{v}</SegmentedControlItem>)}
+        <SegmentedControlItem data-plan-button="" value="Plan">Plan</SegmentedControlItem>
+        {showPreviews && <SegmentedControlItem value="3D">3D</SegmentedControlItem>}
+        {showPreviews && <SegmentedControlItem value="Walk">Walk</SegmentedControlItem>}
       </SegmentedControl>
       {!preview && <SegmentedControl aria-label="Edit" className="seg" value={u.mode} onValueChange={v => v && ui.set({ mode: v as Mode, sel: null, tool: "select" })}>
         <SegmentedControlIndicator />
