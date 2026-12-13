@@ -34,6 +34,8 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
     (proposed || p.k==="have" || p.k==="replace")),[layout.elec,floor,proposed])
   const point=lights.find(p=>p.id===selected) ?? lights[0]
   const editing=panel==="Lights"
+  const flooring=panel==="Flooring"
+  const highlighted= flooring && !walk ? area : null
   function openPanel(next:typeof panel) {
     setPanel(next)
     setPlacing(false)
@@ -43,6 +45,11 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
     if(walk && next==="Lights" && !selected) setSelected(lights.find(p=>P.roomAt(L,p.x,p.y)===room)?.id ?? "")
   }
   const pick = useEffectEvent((id:string|undefined,position:T.Vector3|null)=>{
+    if(flooring) {
+      const target=position && P.roomAt(P.LEVELS[floor],position.x,position.z)
+      if(target) setArea(target.name)
+      return
+    }
     if(placing && !walk && editing) {
       if(!position || !P.roomAt(L,position.x,position.z)) return
       const p=placePoint(L,P.newPoint(["Recessed","light","recessed"],floor,0,0,newId()),position.x,position.z)
@@ -80,6 +87,19 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
     const scene = new T.Scene()
     const b = bounds(L), cx = b.x+b.w/2, cz = b.y+b.h/2
     const blocks = buildModel(scene,L,layout.items.filter(i=>i.floor===floor && !(hide && isFurniture(i))),walk,evening,layout.flooring)
+    if(highlighted!==null) {
+      const border=new T.MeshBasicMaterial({color:0x20b99e, toneMapped:false})
+      for(const r of P.LEVELS[floor].rooms as Room[]) {
+        if(highlighted && highlighted!==r.name) continue
+        for(const side of [0,1]) {
+          const edge=new T.Mesh(new T.BoxGeometry(r.w,.15,1.7),border)
+          edge.position.set(r.x+r.w/2,.19,r.y+1.5+side*(r.h-3))
+          const end=new T.Mesh(new T.BoxGeometry(1.7,.15,r.h-3),border)
+          end.position.set(r.x+1.5+side*(r.w-3),.19,r.y+r.h/2)
+          scene.add(edge,end)
+        }
+      }
+    }
     const fixtures = new T.Group()
     scene.add(fixtures)
     const ordered = point ? [point,...lights.filter(p=>p!==point)] : []
@@ -115,13 +135,22 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
     const events = new AbortController(), options = { signal:events.signal }
     if (walk && document.activeElement?.getAttribute("role") === "radio") el.focus({preventScroll:true})
     let start: T.Vector2 | undefined
-    el.addEventListener("pointerdown",e=>{start=new T.Vector2(e.clientX,e.clientY)},options)
+    el.addEventListener("pointerdown",e=>{
+      start=e.isPrimary && e.button===0 ? new T.Vector2(e.clientX,e.clientY) : undefined
+    },options)
+    el.addEventListener("pointermove",e=>{
+      if(start && Math.hypot(start.x-e.clientX,start.y-e.clientY)>5) start=undefined
+    },options)
+    el.addEventListener("pointercancel",()=>{start=undefined},options)
     el.addEventListener("pointerup",e=>{
-      if(!start || start.distanceTo(new T.Vector2(e.clientX,e.clientY))>5) return
+      if(!start || !e.isPrimary || start.distanceTo(new T.Vector2(e.clientX,e.clientY))>5) return
+      start=undefined
       const rect=el.getBoundingClientRect(), ray=new T.Raycaster()
       ray.setFromCamera(new T.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera)
-      const hit=ray.intersectObjects(walk ? scene.children : fixtures.children,true)[0]
-      pick(hit?.object.userData.pointId,ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3()))
+      const targets=flooring ? scene.children.filter(o=>o!==fixtures) : walk ? scene.children : fixtures.children
+      const hit=ray.intersectObjects(targets,true)[0]
+      pick(hit?.object.userData.pointId,flooring ? hit?.point ?? null :
+        ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3()))
     },options)
     const keys = held.current
     let frame = 0
@@ -205,8 +234,8 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
       controls?.dispose()
       disposeModel(scene)
     }
-  },[L,layout.items,layout.flooring,floor,walk,hide,room,reset,evening,lights,point,editing,solo])
-  return <div className={["scene",evening && "evening",panel && "tools-open",placing && !walk && "placing"].filter(Boolean).join(" ")}>
+  },[L,layout.items,layout.flooring,floor,walk,hide,room,reset,evening,lights,point,editing,solo,flooring,highlighted])
+  return <div className={["scene",evening && "evening",panel && "tools-open",flooring && "floor-pick",placing && !walk && "placing"].filter(Boolean).join(" ")}>
     <canvas tabIndex={0} ref={canvas} aria-label={walk ? "Walk through the floor" : "Orbit the floor in 3D"} />
     <div className="scene-tools">
       {walk && <select aria-label="Start in room" value={rooms.indexOf(room)} onChange={e=>{

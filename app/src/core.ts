@@ -37,10 +37,38 @@ export type Door = {
   wall?: string; off?: number; dw?: number; from?: string
 }
 export type Walls = { added: AddedWall[]; removed: string[]; doors: Door[]; removedDoors: string[] }
+// Wood stain references sampled from the center of DuraSeal's white oak gallery.
+// https://www.duraseal.com/stain-gallery/ — previews vary with surface and lighting.
 export const finishes = {
-  whiteOak: ["White oak", "#ddc29b"], oak: ["Honey oak", "#bc8651"], walnut: ["Walnut", "#774b36"],
-  tile: ["Stone tile", "#bab7b1"], carpet: ["Charcoal", "#505057"], concrete: ["Concrete", "#969695"],
-}
+  whiteOak: ["White oak", "#ddc29b", "Wood"],
+  countryWhite: ["Country White", "#bfb7a2", "Wood"],
+  silveredGray: ["Silvered Gray", "#a79b84", "Wood"],
+  neutral: ["Neutral", "#9d8c69", "Wood"],
+  rusticBeige: ["Rustic Beige", "#958b75", "Wood"],
+  weatheredOak: ["Weathered Oak", "#95876d", "Wood"],
+  oak: ["Honey oak", "#bc8651", "Wood"],
+  goldenOak: ["Golden Oak", "#91805d", "Wood"],
+  earlyAmerican: ["Early American", "#7c6a4e", "Wood"],
+  walnut: ["Walnut", "#774b36", "Wood"],
+  warmGray: ["Warm Gray", "#817a6b", "Wood"],
+  classicGray: ["Classic Gray", "#726d66", "Wood"],
+  agedBarrel: ["Aged Barrel", "#716a5e", "Wood"],
+  darkWalnut: ["Dark Walnut", "#625646", "Wood"],
+  jacobean: ["Jacobean", "#574f44", "Wood"],
+  trueBlack: ["True Black", "#353438", "Wood"],
+  ivory: ["Ivory", "#e6dfd2", "Tile"],
+  sand: ["Sand", "#cdb397", "Tile"],
+  tile: ["Stone tile", "#bab7b1", "Tile"],
+  sage: ["Sage", "#899888", "Tile"],
+  clay: ["Terracotta", "#b3674e", "Tile"],
+  slate: ["Slate", "#505962", "Tile"],
+  oatmeal: ["Oatmeal", "#c7b6a0", "Carpet"],
+  dove: ["Dove gray", "#a8a7a4", "Carpet"],
+  taupe: ["Taupe", "#897967", "Carpet"],
+  carpet: ["Charcoal", "#505057", "Carpet"],
+  concrete: ["Concrete", "#969695", "Concrete"],
+  graphite: ["Graphite", "#55575a", "Concrete"],
+} as const
 export type Finish = keyof typeof finishes
 export type Flooring = Record<string,Finish>
 export const floorRooms = (floor:Floor) => [...new Set<string>(P.LEVELS[floor].rooms.map((r:{name:string})=>r.name))]

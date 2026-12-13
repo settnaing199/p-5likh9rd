@@ -126,8 +126,8 @@ function furnish(scene: T.Scene, item: Item) {
 
 // Repeatable surface variation keeps the same finish when switching views.
 function flooring(finish: Finish) {
-  const tiled=finish==="tile"
-  const wood=["oak","whiteOak","walnut"].includes(finish)
+  const tiled=finishes[finish][2]==="Tile"
+  const wood=finishes[finish][2]==="Wood"
   const canvas = document.createElement("canvas")
   canvas.width=canvas.height=256
   const ctx=canvas.getContext("2d")!
@@ -154,8 +154,7 @@ function flooring(finish: Finish) {
   }
   if(tiled) for(let n=0;n<4;n++) {
     for(let m=0;m<4;m++) {
-      const shade = 160+Math.floor(random()*45)
-      ctx.fillStyle = "rgb("+shade+","+(shade-3)+","+(shade-5)+")"
+      ctx.fillStyle = random()>.5 ? "#ffffff17" : "#00000014"
       ctx.fillRect(n*64,m*64,64,64)
       ctx.strokeStyle="#ddd7cd";ctx.strokeRect(n*64,m*64,64,64)
     }
@@ -194,7 +193,7 @@ export function buildModel(scene: T.Scene, L: ReturnType<typeof P.buildLevel>, i
     map.offset.set(r.x/48,-(r.y+r.h)/48)
     const surface=solid(r,"#ffffff",0,.04)
     surface.material.map=map
-    surface.material.roughness=finish==="carpet" ? 1 : .55
+    surface.material.roughness=finishes[finish][2]==="Carpet" ? 1 : .55
   }
   for(const room of rooms) cover(room,finishFor(room))
   for(const d of L.doors) {
@@ -212,9 +211,9 @@ export function buildModel(scene: T.Scene, L: ReturnType<typeof P.buildLevel>, i
     m.layers.set(1)
   }
   for (const r of walls) {
-    const expanded={x:r.x-.4,y:r.y-.4,w:r.w+.8,h:r.h+.8}
+    const expanded=r.w>r.h ? {...r,y:r.y-.4,h:r.h+.8} : {...r,x:r.x-.4,w:r.w+.8}
     solid(r,"#dedbd4",0,walk ? height : 32)
-    solid(expanded,"#fffefa",0,5)
+    solid(expanded,"#fffefa",0,5).castShadow=false
     if(!walk) occluder(r,32)
     solid(r,"#514c45",walk ? height : 32,.5)
   }
@@ -229,9 +228,10 @@ export function buildModel(scene: T.Scene, L: ReturnType<typeof P.buildLevel>, i
       pane.castShadow = false
       solid(r,linen,83,height-83)
       const frame={x:r.x-.3,y:r.y-.3,w:r.w+.6,h:r.h+.6}
-      solid(frame,linen,(sill+83)/2,1.7)
+      const inside=r.w>r.h ? {...frame,x:frame.x+2,w:frame.w-4} : {...frame,y:frame.y+2,h:frame.h-4}
+      solid(inside,linen,(sill+83)/2,1.7)
       if (L.key!=="b") for(let i=0;i<6;i++) {
-        const slat=solid(frame,"#f4f0ea",82-i*1.25,.75)
+        const slat=solid(inside,"#f4f0ea",82-i*1.25,.75)
         slat.castShadow=false
       }
       for(const side of [0,1]) {
@@ -243,11 +243,20 @@ export function buildModel(scene: T.Scene, L: ReturnType<typeof P.buildLevel>, i
   for (const r of L.doors) {
     if (walk) {
       solid(r,linen,82,height-82)
-      const trim={x:r.x-.65,y:r.y-.65,w:r.w+1.3,h:r.h+1.3}
-      solid(trim,"#ffffff",82,3)
-      for(const s of [0,1]) {
-        const side=r.w>r.h ? {...trim,x:r.x-2.5+s*(r.w+2.5),w:2.5} : {...trim,y:r.y-2.5+s*(r.h+2.5),h:2.5}
-        solid(side,"#ffffff",0,85)
+      // Keep the casing on the two wall faces. A solid trim block through
+      // the opening would share the jamb plane and flicker at grazing angles.
+      const horizontal=r.w>r.h
+      const span=horizontal ? r.w : r.h
+      for(const side of [0,1]) {
+        const face=(horizontal ? r.y : r.x)+side*(horizontal ? r.h : r.w)+(side ? .32 : -.32)
+        const casing=(at:number,width:number,base:number,h:number)=>{
+          const strip=horizontal ? {x:r.x+at,y:face-.32,w:width,h:.64} : {x:face-.32,y:r.y+at,w:.64,h:width}
+          // The wall already casts the opening's shadow. Thin trim can self-shadow.
+          solid(strip,"#ffffff",base,h).castShadow=false
+        }
+        casing(-2.5,span+5,82,3)
+        casing(-2.5,2.5,0,82)
+        casing(span,2.5,0,82)
       }
     }
     else occluder(r,82)

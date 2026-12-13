@@ -353,3 +353,15 @@ svg.plan.tool { cursor: crosshair }
   .viewing .history { display: flex }
   .viewing .people { display: none }
 }
+.floor-target { display: grid; gap: 8px; position: sticky; top: -12px; background: #fffdf9; padding: 10px 0; margin: -10px 0; z-index: 1 }
+.finish-filter { display: flex; border-radius: 8px; background: #efece6; padding: 3px }
+.finish-filter button { flex: 1; font-size: 12px; padding: 7px 4px }
+.finish-filter button[aria-pressed=true] { background: white; box-shadow: 0 1px 3px #34210722 }
+.finishes button { padding: 5px; line-height: 1.35 }
+.finishes .sample { height: 37px }
+.scene.floor-pick canvas { cursor: pointer }
+.scene.floor-pick canvas:active { cursor: grabbing }
+@media(max-width:760px) {
+  .floor-target { top: -6px; padding: 6px 0; margin: -6px 0; gap: 4px }
+  .finishes .sample { height: 28px }
+}
