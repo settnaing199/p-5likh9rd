@@ -22,18 +22,18 @@ export type Peer = Presence & { id: string }
 type Status = "loading" | "waiting" | "ready"
 
 const COLORS = ["#d9480f", "#1971c2", "#2b8a3e", "#ae3ec9", "#e8590c", "#0c8599", "#c2255c", "#5c940d"]
-const ADJ = ["Blue", "Amber", "Olive", "Coral", "Teal", "Plum", "Sage", "Rust"]
-const NOUN = ["Fox", "Heron", "Otter", "Wren", "Lynx", "Finch", "Hare", "Moth"]
-const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
+// Earlier versions saved a random nickname before anyone entered a name.
+const legacyNickname = /^(Blue|Amber|Olive|Coral|Teal|Plum|Sage|Rust) (Fox|Heron|Otter|Wren|Lynx|Finch|Hare|Moth)$/
 
 function myself() {
   try {
     const me = JSON.parse(localStorage.getItem("austin-planner:me") || "null")
-    if (me && typeof me.name === "string" && typeof me.color === "string") return me as { name: string; color: string }
+    if (typeof me?.name === "string" && typeof me.color === "string") {
+      const generated = !me.confirmed && legacyNickname.test(me.name)
+      return { name: generated ? "" : me.name.trim(), color: me.color }
+    }
   } catch { /* new */ }
-  const me = { name: `${pick(ADJ)} ${pick(NOUN)}`, color: pick(COLORS) }
-  localStorage.setItem("austin-planner:me", JSON.stringify(me))
-  return me
+  return { name: "", color: COLORS[Math.floor(Math.random() * COLORS.length)] }
 }
 
 type Session = { status: Status; roomId: string; peers: Peer[]; me: { name: string; color: string }; online: boolean; note: string }
@@ -58,7 +58,7 @@ export function updatePresence(p: Partial<Presence>) {
 }
 export function rename(name: string) {
   const me = { ...session.me, name: name.trim().slice(0, 40) || session.me.name }
-  localStorage.setItem("austin-planner:me", JSON.stringify(me))
+  localStorage.setItem("austin-planner:me", JSON.stringify({ ...me, confirmed: true }))
   setSession({ me })
   updatePresence({ name: me.name })
 }

@@ -18,6 +18,29 @@ const MODES: { value: Mode; label: string }[] = [
   { value: "furniture", label: "Furniture" }, { value: "electrical", label: "Lights & outlets" }, { value: "walls", label: "Walls" },
 ]
 
+export function Welcome({ onContinue }: { onContinue: () => void }) {
+  const [name, setName] = useState("")
+  return <Dialog open>
+    <DialogBackdrop className="backdrop" />
+    <DialogContent className="dialog">
+      <DialogTitle>What’s your name?</DialogTitle>
+      <DialogDescription>Others in the plan will see this name. We’ll remember it in this browser.</DialogDescription>
+      <form onSubmit={e => {
+        e.preventDefault()
+        if (!name.trim()) return
+        rename(name)
+        onContinue()
+      }}>
+        <Field className="field">
+          <FieldLabel>Your name</FieldLabel>
+          <Input autoFocus autoComplete="nickname" maxLength={40} value={name} onValueChange={setName} />
+        </Field>
+        <div className="row end"><Button type="submit" className="primary" disabled={!name.trim()}>Continue</Button></div>
+      </form>
+    </DialogContent>
+  </Dialog>
+}
+
 export default function App() {
   const u = useUI(), all = useLayouts(), s = useSession()
   const layout = all.find(l => l.id === u.layoutId) || all[0]
@@ -198,7 +221,7 @@ function ShareDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
       </div>
       <p className="hint">There's no server: the plan goes straight between your browsers and each of you keeps a copy. Changes reach the others while you're both online{s.peers.length ? ` (${s.peers.length} here now)` : ""}.</p>
       <Field className="field"><FieldLabel>Your name</FieldLabel>
-        <Input defaultValue={s.me.name} onBlur={e => rename(e.currentTarget.value)} onKeyDown={e => { if (e.key === "Enter") rename(e.currentTarget.value) }} />
+        <Input maxLength={40} defaultValue={s.me.name} onBlur={e => rename(e.currentTarget.value)} onKeyDown={e => { if (e.key === "Enter") rename(e.currentTarget.value) }} />
       </Field>
       <hr />
       <h3>Send a copy instead</h3>
