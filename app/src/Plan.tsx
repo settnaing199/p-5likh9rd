@@ -302,13 +302,14 @@ export function Plan({ layout, readOnly = false }: { layout: Layout; readOnly?: 
       {lv.blocks.map((r: Rect, i: number) => <rect key={"b" + i} className="wall" {...rect(r)} />)}
       {lv.rooms.map((r: Rect, i: number) => <rect key={"r" + i} className="room" {...rect(r)} />)}
       {lv.rooms.map((r: Rect, i: number) => <rect key={"g" + i} fill="url(#grid)" {...rect(r)} />)}
+      {/* added walls under the doors, so a door cuts its opening through them */}
+      {lv.added.map((a: Rect & { id: string }) => (
+        <rect key={a.id} className={`awall${sel?.id === a.id ? " sel" : ""}`} {...rect(a)} data-hit={`wall:${a.id}`} />
+      ))}
       {lv.doors.map((d: Rect & { id: string }) => <DoorShape key={d.id} d={d} L={lv} />)}
       {iw.filter(w => P.isRemoved(u.floor, lv.removed, w)).map(w => <rect key={w.id} className="gonewall" {...rect(w)} />)}
       {lv.windows.map((r: Rect, i: number) => <rect key={"w" + i} className="win" {...rect(r)} />)}
       <RoomLabels L={lv} />
-      {lv.added.map((a: Rect & { id: string }) => (
-        <rect key={a.id} className={`awall${sel?.id === a.id ? " sel" : ""}`} {...rect(a)} data-hit={`wall:${a.id}`} />
-      ))}
       {u.mode === "walls" && lv.doors.map((d: Rect & { id: string }) => (
         <rect key={"hd" + d.id} className={`adoor${sel?.id === d.id ? " sel" : ""}`} {...rect({ x: d.x - 3, y: d.y - 3, w: d.w + 6, h: d.h + 6 })} data-hit={`door:${d.id}`} />
       ))}

@@ -166,6 +166,17 @@ test("doors can be added in a wall and existing ones taken out", () => {
   assert.ok(!L.doors.some(x => x.id === base.doors[0].id) && L.doors.some(x => x.id === "d1"));
 });
 
+test("removing a wall takes its doors with it, and putting it back returns them", () => {
+  const base = P.buildLevel("f1"), w = P.walls(base, "f1").find(w => base.doors.some(d => d.x >= w.x && d.x + d.w <= w.x + w.w + 0.6 && d.y >= w.y - 0.6 && d.y + d.h <= w.y + w.h + 0.6));
+  const inWall = base.doors.filter(d => d.x >= w.x - 0.6 && d.y >= w.y - 0.6 && d.x + d.w <= w.x + w.w + 0.6 && d.y + d.h <= w.y + w.h + 0.6);
+  assert.ok(inWall.length > 0);
+  const own = { ...P.doorIn(w, w.x + w.w / 2, w.y + w.h / 2, 24), id: "d1", floor: "f1" };
+  const L = P.buildLevel("f1", { removed: [w.id], doors: [own] });
+  assert.ok(!L.doors.some(d => d.id === "d1" || inWall.some(b => b.id === d.id)));
+  assert.equal(L.doors.length, base.doors.length - inWall.length);
+  assert.equal(P.buildLevel("f1", { doors: [own] }).doors.length, base.doors.length + 1);
+});
+
 test("a door in an added wall moves with the wall and goes when it goes", () => {
   const lr = P.LEVELS.f1.rooms.find(r => r.name === "Living Room");
   const wall = { id: "w1", floor: "f1", o: "h", at: lr.y + 120, t: 4.5, px: 50, py: lr.y + 122 };

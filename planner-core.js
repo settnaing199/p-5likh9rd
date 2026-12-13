@@ -272,9 +272,12 @@
       const len = w.o === "h" ? w.w : w.h, dw = Math.min(d.dw, len), off = Math.min(Math.max(d.off, 0), len - dw);
       return w.o === "h" ? { ...d, x: w.x + off, y: w.y, w: dw, h: w.h } : { ...d, x: w.x, y: w.y + off, w: w.w, h: dw };
     }).filter(Boolean);
+    const removed = edits.removed || [];
+    // a door in a removed wall has nothing to hang in; it comes back with the wall
+    const hung = d => !removed.some(id => id.startsWith(key + ":") && within(d, idRect(id)));
     const doors = base.doors.filter(d => !gone.has(gid(key, d))).map(d => ({ ...d, id: gid(key, d), base: true }))
-      .concat(own);
-    return { ...base, key, rooms, doors, added: placed, removed: edits.removed || [] };
+      .concat(own).filter(hung);
+    return { ...base, key, rooms, doors, added: placed, removed };
   }
 
   /* Open spaces: rooms joined through removed walls, with a size when the
