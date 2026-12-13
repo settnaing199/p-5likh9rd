@@ -14,7 +14,7 @@ import { useSyncExternalStore } from "react"
 import { TEMPLATES } from "./templates"
 import * as Y from "yjs"
 import {
-  cleanItem, cleanPoint, cleanWalls, houseToday, HOUSE_TODAY, isFloor, newId,
+  cleanFlooring, type Finish, cleanItem, cleanPoint, cleanWalls, houseToday, HOUSE_TODAY, isFloor, newId,
   type AddedWall, type Door, type Floor, type Item, type Layout, type Mode, type Point, type Tool, type Walls,
 } from "./core"
 
@@ -65,6 +65,7 @@ function toLayout(id: string, m: Y.Map<unknown>): Layout {
   return {
     id, name: String(m.get("name") ?? "Untitled").slice(0, 200), order: Number(m.get("order")) || 0,
     updated: Number(m.get("updated")) || Number(m.get("order")) || 0,
+    flooring: cleanFlooring(Object.fromEntries([...m.entries()].filter(([k])=>k.startsWith("finish:")).map(([k,v])=>[k.slice(7),v]))),
     items: values(m.get("items"), cleanItem),
     elec: values(m.get("elec"), cleanPoint),
     walls: cleanWalls({
@@ -106,6 +107,12 @@ function part(id: string, key: string) {
 }
 
 export const edit = {
+  setFinish(lid:string, key:string, finish:Finish | undefined) {
+    const m=layoutY(lid)
+    if(finish) m.set("finish:"+key,finish)
+    else m.delete("finish:"+key)
+    m.set("updated",Date.now())
+  },
   setItem: (lid: string, it: Item) => part(lid, "items").set(it.id, { ...it }),
   delItem: (lid: string, id: string) => part(lid, "items").delete(id),
   setPoint: (lid: string, p: Point) => part(lid, "elec").set(p.id, { ...p }),
@@ -130,7 +137,7 @@ export const edit = {
 }
 
 /** Add a layout from plain data and return its id. */
-export function addLayout(name: string, data: Partial<Pick<Layout, "items" | "elec" | "walls">>, order = Date.now()) {
+export function addLayout(name: string, data: Partial<Pick<Layout, "items" | "elec" | "walls" | "flooring">>, order = Date.now()) {
   const id = newId()
   const m = new Y.Map<unknown>()
   const fill = <T extends { id: string }>(list: T[]) => { const y = new Y.Map<unknown>(); for (const v of list) y.set(v.id, { ...v }); return y }
@@ -138,6 +145,7 @@ export function addLayout(name: string, data: Partial<Pick<Layout, "items" | "el
   m.set("name", name.trim().slice(0, 200) || "Untitled")
   m.set("order", order)
   m.set("updated", Date.now())
+  for (const [key,value] of Object.entries(cleanFlooring(data.flooring) ?? {})) m.set("finish:"+key,value)
   m.set("items", fill((data.items || []).map(cleanItem).filter((v): v is Item => !!v)))
   m.set("elec", fill((data.elec || []).map(cleanPoint).filter((v): v is Point => !!v)))
   m.set("added", fill(walls.added))
@@ -151,6 +159,7 @@ export function addLayout(name: string, data: Partial<Pick<Layout, "items" | "el
 
 export function resetLayout(lid: string) {
   const t = houseToday(), L = layoutY(lid)
+  for (const k of [...L.keys()]) if (k.startsWith("finish:")) L.delete(k)
   for (const k of ["items", "elec", "added", "doors", "removed", "removedDoors"]) L.delete(k)
   for (const it of t.items) edit.setItem(lid, it)
   for (const p of t.elec) edit.setPoint(lid, p)
@@ -166,7 +175,7 @@ export const uniqueName = (base: string) => {
 export type PlanFile = { app: "austin-st-planner"; v: 2; layouts: Omit<Layout, "id" | "order">[] }
 /** The whole plan, or just one file of it. */
 export function exportPlan(only?: string): PlanFile {
-  return { app: "austin-st-planner", v: 2, layouts: layouts().filter(l => !only || l.id === only).map(({ name, items, elec, walls }) => ({ name, items, elec, walls })) }
+  return { app: "austin-st-planner", v: 2, layouts: layouts().filter(l => !only || l.id === only).map(({ name, items, elec, walls, flooring }) => ({ name, items, elec, walls, ...(flooring && {flooring}) })) }
 }
 /* Reads this app's files and the old planner's ({ current, layouts: { name: {...} } }). */
 export function readPlan(data: unknown): Omit<Layout, "id" | "order">[] {
@@ -181,6 +190,7 @@ export function readPlan(data: unknown): Omit<Layout, "id" | "order">[] {
     name: String(l.name ?? "Untitled").slice(0, 200),
     items: (Array.isArray(l.items) ? l.items : []).map(cleanItem).filter((v): v is Item => !!v),
     elec: Array.isArray(l.elec) ? l.elec.map(cleanPoint).filter((v): v is Point => !!v) : house.elec,
+    flooring: cleanFlooring(l.flooring),
     walls: cleanWalls(l.walls),
   }))
 }

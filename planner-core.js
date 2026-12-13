@@ -468,6 +468,23 @@
     pendant: "Pendant", chandelier: "Chandelier", recessed: "Recessed / wafer light", sconce: "Wall sconce",
     strip: "Under-cabinet strip", exhaust: "Exhaust fan + light", exterior: "Outdoor light",
     flood: "Motion flood light", panel: "LED panel", bulb: "Bare-bulb fixture", switch: "Wall switch" };
+  // Illustrative light sources. Drop in inches, half-beam angle in degrees,
+  // penumbra fraction and PCF radius approximate each diffuser.
+  const ceilingFixtures = {
+    flush:       { drop: 4,  angle: 73, edge: .72, softness: 3.4, power: 17000 },
+    recessed:    { drop: 1,  angle: 32, edge: .38, softness: 1.2, power: 18500 },
+    pendant:     { drop: 24, angle: 49, edge: .42, softness: 1.8, power: 11000 },
+    chandelier:  { drop: 22, angle: 76, edge: .66, softness: 3.2, power: 15500 },
+    fan:         { drop: 14, angle: 70, edge: .62, softness: 2.8, power: 14500 },
+    panel:       { drop: 3,  angle: 71, edge: .75, softness: 4.5, power: 20000 },
+    exhaust:     { drop: 3,  angle: 58, edge: .6, softness: 2.5, power: 11000 },
+    bulb:        { drop: 6,  angle: 78, edge: .46, softness: 1, power: 10500 },
+  };
+  function ceilingType(p) {
+    const key = p.f === "ceiling" ? "flush" : p.f;
+    return p.layer === "light" && !p.out && p.k !== "switch" && p.k !== "newswitch" &&
+      Object.hasOwn(ceilingFixtures, key) ? key : null;
+  }
   const OUTLET_TYPES = { duplex: "Outlet", gfci: "GFCI outlet", amp20: "20 A appliance outlet",
     outdoor: "Outdoor GFCI", usb: "USB outlet" };
   const STATUS = {
@@ -558,6 +575,6 @@
     fmtLen, parseLen, footprint, rotateItem, overlaps, contains, gaps, sideGap, snapRect,
     roomAt, collisions, LEVELS, CATALOG, currentItems, alternatives, swapItem, walls, effectiveRoom, splitRooms, buildLevel, wallBlocks, spaces, doorIn, gid,
     isRemoved, problems, height, idRect, within,
-    LIGHT_TYPES, OUTLET_TYPES, STATUS, ELEC_CATALOG, newPoint, electricalToday, mountHeight, elecProblems, darkRooms,
+    ceilingFixtures, ceilingType, LIGHT_TYPES, OUTLET_TYPES, STATUS, ELEC_CATALOG, newPoint, electricalToday, mountHeight, elecProblems, darkRooms,
   };
 });

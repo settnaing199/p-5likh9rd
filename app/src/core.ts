@@ -27,7 +27,7 @@ export type Item = {
 /** A light, switch or outlet. x, y = its centre. */
 export type Point = {
   id: string; layer: "light" | "outlet"; floor: Floor; x: number; y: number
-  k: string; f: string; name: string; notes: string; src: string; h: string; out?: boolean
+  k: string; f: string; name: string; notes: string; src: string; h: string; out?: boolean; brightness?: number; kelvin?: number
 }
 /** A wall added across a room. o = "h" runs left-right; at = its top or left edge. */
 export type AddedWall = { id: string; floor: Floor; o: "h" | "v"; t: number; at: number; px: number; py: number }
@@ -37,7 +37,23 @@ export type Door = {
   wall?: string; off?: number; dw?: number; from?: string
 }
 export type Walls = { added: AddedWall[]; removed: string[]; doors: Door[]; removedDoors: string[] }
-export type Layout = { id: string; name: string; order: number; updated?: number; items: Item[]; elec: Point[]; walls: Walls }
+export const finishes = {
+  whiteOak: ["White oak", "#ddc29b"], oak: ["Honey oak", "#bc8651"], walnut: ["Walnut", "#774b36"],
+  tile: ["Stone tile", "#bab7b1"], carpet: ["Charcoal", "#505057"], concrete: ["Concrete", "#969695"],
+}
+export type Finish = keyof typeof finishes
+export type Flooring = Record<string,Finish>
+export const floorRooms = (floor:Floor) => [...new Set<string>(P.LEVELS[floor].rooms.map((r:{name:string})=>r.name))]
+export function cleanFlooring(raw:unknown): Flooring | undefined {
+  if (!raw || typeof raw!=="object") return
+  const result:Flooring = {}
+  for (const {key} of FLOORS) for(const name of floorRooms(key)) {
+    const id=key+":"+name, value=(raw as Record<string,unknown>)[id]
+    if(typeof value==="string" && Object.hasOwn(finishes,value)) result[id]=value as Finish
+  }
+  return Object.keys(result).length ? result : undefined
+}
+export type Layout = { flooring?: Flooring; id: string; name: string; order: number; updated?: number; items: Item[]; elec: Point[]; walls: Walls }
 export type Mode = "furniture" | "electrical" | "walls"
 export type Tool = "select" | "wall-h" | "wall-v" | "door" | "remove"
 export type Rect = { x: number; y: number; w: number; h: number }
@@ -86,6 +102,10 @@ export function cleanPoint(v: any): Point | null {
     name: str(v.name, 200).trim() || "Untitled", notes: str(v.notes, 2000), src: str(v.src, 400), h: str(v.h, 60),
   }
   if (v.out) p.out = true
+  if (p.layer === "light") {
+    if (num(v.brightness) != null && v.brightness >= 0 && v.brightness <= 100) p.brightness = v.brightness
+    if ([2700, 3500, 5000].includes(v.kelvin)) p.kelvin = v.kelvin
+  }
   return p
 }
 

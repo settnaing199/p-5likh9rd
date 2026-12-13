@@ -1,16 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import * as T from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
-import { bounds, isFurniture, level, type Floor, type Layout, type Rect } from "./core"
+import { newId, P, placePoint, bounds, isFurniture, level, type Floor, type Layout, type Rect } from "./core"
+import { fixture, disposeModel } from "./lighting"
+import { FlooringTools, LightTools } from "./SceneTools"
+import { edit, transact } from "./store"
 import { buildModel } from "./model"
 
+const limit = 10
 type Room = Rect & { name: string; label: boolean }
 type Props = { layout: Layout; floor: Floor; walk: boolean; hide: boolean; toggle: () => void }
 const directions: Record<string, number> = { w:0, arrowup:0, d:1, arrowright:1, s:2, arrowdown:2, a:3, arrowleft:3 }
 
 export default function Preview({layout, floor, walk, hide, toggle}: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const pose = useRef<{ room: Room; reset: number; walk: boolean; position: T.Vector3; rotation: T.Euler; target?: T.Vector3 } | null>(null)
+  const webgl = useRef<T.WebGLRenderer | null>(null)
+  const pose = useRef<{ aspect:number; room: string; reset: number; walk: boolean; position: T.Vector3; rotation: T.Euler; target?: T.Vector3 } | null>(null)
   const held = useRef(new Set<string>())
   const error = useRef<HTMLParagraphElement>(null)
   const [evening, setEvening] = useState(false)
@@ -19,6 +24,37 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
   const L = useMemo(() => level(floor,layout.walls),[floor,layout.walls])
   const rooms = (L.rooms as Room[]).filter(r => r.label !== false)
   const room = rooms[roomIndex] ?? rooms[0]
+  const [panel,setPanel]=useState<"Lights"|"Flooring"|null>(null)
+  const [area,setArea]=useState(P.LEVELS[floor].rooms[0].name as string)
+  const [selected,setSelected]=useState("")
+  const [proposed,setProposed]=useState(true)
+  const [solo,setSolo]=useState(false)
+  const [placing,setPlacing]=useState(false)
+  const lights=useMemo(()=>layout.elec.filter(p=>p.floor===floor && P.ceilingType(p) &&
+    (proposed || p.k==="have" || p.k==="replace")),[layout.elec,floor,proposed])
+  const point=lights.find(p=>p.id===selected) ?? lights[0]
+  const editing=panel==="Lights"
+  function openPanel(next:typeof panel) {
+    setPanel(next)
+    setPlacing(false)
+    setSolo(false)
+    if(next==="Lights") setEvening(true)
+    if(walk && next==="Flooring") setArea(P.roomAt(P.LEVELS[floor],room.x+room.w/2,room.y+room.h/2)?.name ?? "")
+    if(walk && next==="Lights" && !selected) setSelected(lights.find(p=>P.roomAt(L,p.x,p.y)===room)?.id ?? "")
+  }
+  const pick = useEffectEvent((id:string|undefined,position:T.Vector3|null)=>{
+    if(placing && !walk && editing) {
+      if(!position || !P.roomAt(L,position.x,position.z)) return
+      const p=placePoint(L,P.newPoint(["Recessed","light","recessed"],floor,0,0,newId()),position.x,position.z)
+      transact(()=>edit.setPoint(layout.id,p))
+      setProposed(true)
+      setSelected(p.id)
+      setPlacing(false)
+    } else if(id) {
+      if(!editing) openPanel("Lights")
+      setSelected(id)
+    }
+  })
   useEffect(() => {
     const el = canvas.current!
     const message = error.current!
@@ -26,30 +62,67 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
     let renderer: T.WebGLRenderer
     try { renderer = new T.WebGLRenderer({canvas:el, antialias:true, alpha:true}) }
     catch { message.textContent = "This preview needs WebGL 2. Switch to Plan to keep editing."; return }
+    webgl.current=renderer
+    renderer.toneMapping=T.NeutralToneMapping
     renderer.setPixelRatio(Math.min(devicePixelRatio,2))
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = T.PCFShadowMap
     renderer.shadowMap.autoUpdate = false
+    return ()=>{renderer.dispose(); webgl.current=null}
+  },[])
+  useEffect(()=>{
+    const renderer=webgl.current
+    if(!renderer) return
+    const el=renderer.domElement
+    const message=error.current!
+    message.textContent=""
     renderer.shadowMap.needsUpdate = true
     const scene = new T.Scene()
     const b = bounds(L), cx = b.x+b.w/2, cz = b.y+b.h/2
-    const blocks = buildModel(scene,L,layout.items.filter(i=>i.floor===floor && !(hide && isFurniture(i))),walk,evening)
-    scene.add(new T.HemisphereLight(0xfff9ef,0xffe0ca,evening ? .55 : walk ? 1.85 : 1.55))
-    const sun = new T.DirectionalLight(0xfff1d6,evening ? .28 : 2.3)
+    const blocks = buildModel(scene,L,layout.items.filter(i=>i.floor===floor && !(hide && isFurniture(i))),walk,evening,layout.flooring)
+    const fixtures = new T.Group()
+    scene.add(fixtures)
+    const ordered = point ? [point,...lights.filter(p=>p!==point)] : []
+    const active = ordered.filter(p=>(!solo || p===point) && p.brightness!==0).slice(0,limit)
+    let extra=limit-active.length
+    for(const p of ordered) {
+      const lit=active.includes(p)
+      const wide=p.f==="chandelier" || p.f==="panel"
+      const sources=lit && wide && extra>0 ? 2 : 1
+      if(sources===2) extra--
+      fixtures.add(fixture(p,editing && !walk && p===point,lit,lit ? sources : 0))
+    }
+    const indirect=active.reduce((sum,p)=>sum+(p.brightness ?? 100)/100,0)
+    scene.add(new T.HemisphereLight(0xfff9ef,0xffe0ca,evening ? .25+Math.min(.48,indirect*.42) : walk ? 1.85 : 1.55))
+    if(evening && active.length) {
+      // A little diffuse fill approximates light bounced off the walls and ceiling.
+      const fill = new T.HemisphereLight(0xffe6ca,0xfff6ea,Math.min(.28,indirect*.15))
+      scene.add(fill)
+    }
+    const sun = new T.DirectionalLight(0xfff1d6,evening ? 0 : 2.3)
     sun.position.set(cx+280,530,cz+190)
     sun.target.position.set(cx,0,cz)
-    sun.castShadow = true
+    sun.castShadow = !evening
     Object.assign(sun.shadow.camera,{left:-360,right:360,top:360,bottom:-360,near:1,far:1200})
     sun.shadow.mapSize.set(2048,2048)
     sun.shadow.normalBias = .3
     scene.add(sun,sun.target)
     const camera = new T.PerspectiveCamera(walk ? 72 : 34,1,walk ? 1 : 8,4000)
     const previous = pose.current
-    const resume = previous?.room === room && previous.reset === reset && previous.walk === walk
+    const resume = previous?.room === room.name && previous.reset === reset && previous.walk === walk
     const render = () => renderer.render(scene,camera)
     const controls = walk ? null : new OrbitControls(camera,el)
     const events = new AbortController(), options = { signal:events.signal }
     if (walk && document.activeElement?.getAttribute("role") === "radio") el.focus({preventScroll:true})
+    let start: T.Vector2 | undefined
+    el.addEventListener("pointerdown",e=>{start=new T.Vector2(e.clientX,e.clientY)},options)
+    el.addEventListener("pointerup",e=>{
+      if(!start || start.distanceTo(new T.Vector2(e.clientX,e.clientY))>5) return
+      const rect=el.getBoundingClientRect(), ray=new T.Raycaster()
+      ray.setFromCamera(new T.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera)
+      const hit=ray.intersectObjects(walk ? scene.children : fixtures.children,true)[0]
+      pick(hit?.object.userData.pointId,ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3()))
+    },options)
     const keys = held.current
     let frame = 0
     if (controls) {
@@ -116,7 +189,7 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
         const wide=w/h>1.1
         const distance = Math.max(wide ? b.h*.95 : b.h*1.68,(wide ? b.h*1.93 : b.w*3.15)/camera.aspect)
         camera.position.set(cx+(wide ? .73 : .13)*distance,.82*distance,cz+(wide ? .24 : .6)*distance)
-        if (firstSize && resume && previous.target) {
+        if (firstSize && resume && previous.target && Math.abs(previous.aspect-camera.aspect)<.01) {
           camera.position.copy(previous.position)
           controls.target.copy(previous.target)
         }
@@ -127,23 +200,36 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
     })
     resize.observe(el)
     return ()=>{
-      if (walk || !firstSize) pose.current = { room, reset, walk, position:camera.position.clone(), rotation:camera.rotation.clone(), target:controls?.target.clone() }
+      if (walk || !firstSize) pose.current = { aspect:camera.aspect, room:room.name, reset, walk, position:camera.position.clone(), rotation:camera.rotation.clone(), target:controls?.target.clone() }
       resize.disconnect(); events.abort(); keys.clear(); cancelAnimationFrame(frame)
       controls?.dispose()
-      scene.traverse(o=>{ if(o instanceof T.Mesh){o.geometry.dispose(); o.material.dispose()} })
-      sun.shadow.dispose(); renderer.dispose()
+      disposeModel(scene)
     }
-  },[L,layout.items,floor,walk,hide,room,reset,evening])
-  return <div className={evening ? "scene evening" : "scene"}>
+  },[L,layout.items,layout.flooring,floor,walk,hide,room,reset,evening,lights,point,editing,solo])
+  return <div className={["scene",evening && "evening",panel && "tools-open",placing && !walk && "placing"].filter(Boolean).join(" ")}>
     <canvas tabIndex={0} ref={canvas} aria-label={walk ? "Walk through the floor" : "Orbit the floor in 3D"} />
     <div className="scene-tools">
-      {walk && <select aria-label="Start in room" value={rooms.indexOf(room)} onChange={e=>setRoom(Number(e.target.value))}>
+      {walk && <select aria-label="Start in room" value={rooms.indexOf(room)} onChange={e=>{
+        const next=rooms[Number(e.target.value)]
+        setRoom(Number(e.target.value))
+        setSelected(lights.find(p=>P.roomAt(L,p.x,p.y)===next)?.id ?? "")
+        setArea(P.roomAt(P.LEVELS[floor],next.x+next.w/2,next.y+next.h/2)?.name ?? "")
+        setSolo(false)
+      }}>
         {rooms.map((r,i)=><option key={i} value={i}>{r.name}</option>)}
       </select>}
+      {(["Lights","Flooring"] as const).map(name=><button key={name} aria-expanded={panel===name} onClick={()=>openPanel(panel===name ? null : name)}>{name}</button>)}
       <button aria-label={evening ? "Day lighting" : "Evening lighting"} onClick={()=>setEvening(!evening)}>{evening ? "Day" : "Evening"}</button>
       <button onClick={toggle}>{hide ? "Show" : "Hide"} items</button>
       <button onClick={()=>setReset(n=>n+1)}>Reset view</button>
     </div>
+    {panel && <aside className="scene-panel" aria-label={panel}>
+      <div className="scene-heading"><strong>{editing ? "Ceiling lights" : "Flooring"}</strong>
+        <button onClick={()=>openPanel(null)} aria-label="Close panel">✕</button></div>
+      {editing ? <LightTools proposed={proposed} setProposed={setProposed} layout={layout} lights={lights} point={point} select={setSelected} solo={solo} setSolo={setSolo}
+        walk={walk} placing={placing} place={setPlacing} limit={limit}/> :
+        <FlooringTools layout={layout} floor={floor} area={area} onArea={setArea}/>}
+    </aside>}
     <p className="scene-error" role="alert" ref={error} />
       {walk && <div className="pad">{["Forward","Right","Back","Left"].map((label,i)=>{
         const key="wdsa"[i]

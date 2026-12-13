@@ -312,3 +312,19 @@ test("the nightstand touches the bed but the dresser still has a 7 inch gap", ()
   assert.equal(P.sideGap(bed, {x:161,y:40,w:18,h:60}), 7);
   assert.equal(P.sideGap(bed, {x:161,y:90,w:18,h:60}), Infinity);
 });
+
+test("only indoor ceiling fixtures generate light sources", () => {
+  const p = {layer:"light", f:"ceiling", k:"have"};
+  assert.equal(P.ceilingType(p), "flush");
+  for (const patch of [{out:true},{layer:"outlet"},{f:"switch"},{k:"newswitch"},{f:"strip"},{f:"sconce"},{f:"constructor"}]) {
+    assert.equal(P.ceilingType({...p,...patch}),null);
+  }
+  for (const f of Object.keys(P.ceilingFixtures)) assert.equal(P.ceilingType({...p,f}),f);
+});
+
+test("a recessed beam is narrower and sharper than a flush mount, with a higher source than a pendant", () => {
+  const {recessed,flush,pendant} = P.ceilingFixtures;
+  assert.ok(recessed.angle < flush.angle);
+  assert.ok(recessed.softness < flush.softness);
+  assert.ok(recessed.drop < pendant.drop);
+});
