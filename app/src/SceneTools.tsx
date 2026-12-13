@@ -1,10 +1,17 @@
+import { surfaceSample } from "./surfaces"
 import { useState } from "react"
 import { finishes, floorRooms, P, type Finish, type Floor, type Layout, type Point } from "./core"
 import { lightNames } from "./lighting"
 import { typeIcon } from "./glyphs"
 import { edit, transact } from "./store"
 
-export function FlooringTools({layout,floor,area,onArea}:{
+function Swatch({finish}:{finish:Finish}) {
+  return <canvas aria-hidden="true" width={256} height={128} className="sample"
+    ref={el=>{el?.getContext("2d")?.drawImage(surfaceSample(finish),0,0)}} />
+}
+
+export function FlooringTools({layout,floor,area,onArea,neutral,setNeutral}:{
+  neutral:boolean; setNeutral:(on:boolean)=>void
   layout:Layout; floor:Floor; area:string; onArea:(area:string)=>void
 }) {
   const [material,setMaterial]=useState<string>("Wood")
@@ -20,6 +27,7 @@ export function FlooringTools({layout,floor,area,onArea}:{
         <option value="">Whole floor</option>
         {names.map(name=><option key={name}>{name}</option>)}
       </select>
+      <label><input type="checkbox" checked={neutral} onChange={e=>setNeutral(e.target.checked)}/> Preview in neutral light</label>
       <div className="finish-filter" role="group" aria-label="Material">
         {[...new Set(Object.values(finishes).map(f=>f[2]))].map(m=>
           <button key={m} aria-pressed={material===m} onClick={()=>setMaterial(m)}>{m}</button>)}
@@ -28,7 +36,7 @@ export function FlooringTools({layout,floor,area,onArea}:{
     <div className="samples finishes">
       {(Object.keys(finishes) as Finish[]).filter(f=>finishes[f][2]===material).map(f=>
         <button key={f} aria-pressed={keys.every(key=>layout.flooring?.[key]===f)} onClick={()=>apply(f)}>
-          <span style={{backgroundColor:finishes[f][1]}} className={"sample "+material.toLowerCase()} />{finishes[f][0]}
+          <Swatch finish={f} />{finishes[f][0]}
         </button>)}
     </div>
     <button className="restore" onClick={()=>apply()}>Restore original flooring</button>

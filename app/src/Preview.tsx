@@ -19,6 +19,7 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
   const held = useRef(new Set<string>())
   const error = useRef<HTMLParagraphElement>(null)
   const [evening, setEvening] = useState(false)
+  const [neutral,setNeutral]=useState(true)
   const [roomIndex, setRoom] = useState(0)
   const [reset, setReset] = useState(0)
   const L = useMemo(() => level(floor,layout.walls),[floor,layout.walls])
@@ -35,12 +36,14 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
   const point=lights.find(p=>p.id===selected) ?? lights[0]
   const editing=panel==="Lights"
   const flooring=panel==="Flooring"
+  const colorCheck=flooring && neutral
   const highlighted= flooring && !walk ? area : null
   function openPanel(next:typeof panel) {
     setPanel(next)
     setPlacing(false)
     setSolo(false)
     if(next==="Lights") setEvening(true)
+    if(next==="Flooring") setNeutral(!evening)
     if(walk && next==="Flooring") setArea(P.roomAt(P.LEVELS[floor],room.x+room.w/2,room.y+room.h/2)?.name ?? "")
     if(walk && next==="Lights" && !selected) setSelected(lights.find(p=>P.roomAt(L,p.x,p.y)===room)?.id ?? "")
   }
@@ -110,16 +113,19 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
       const wide=p.f==="chandelier" || p.f==="panel"
       const sources=lit && wide && extra>0 ? 2 : 1
       if(sources===2) extra--
-      fixtures.add(fixture(p,editing && !walk && p===point,lit,lit ? sources : 0))
+      const lamp=fixture(p,editing && !walk && p===point,lit,lit ? sources : 0)
+      if(colorCheck) lamp.traverse(o=>{if(o instanceof T.SpotLight) o.color.set(0xffffff)})
+      fixtures.add(lamp)
     }
     const indirect=active.reduce((sum,p)=>sum+(p.brightness ?? 100)/100,0)
-    scene.add(new T.HemisphereLight(0xfff9ef,0xffe0ca,evening ? .25+Math.min(.48,indirect*.42) : walk ? 1.85 : 1.55))
+    const tint=(color:number)=>colorCheck ? 0xffffff : color
+    scene.add(new T.HemisphereLight(tint(0xfff9ef),tint(0xffe0ca),evening ? .25+Math.min(.48,indirect*.42) : walk ? 1.85 : 1.55))
     if(evening && active.length) {
       // A little diffuse fill approximates light bounced off the walls and ceiling.
-      const fill = new T.HemisphereLight(0xffe6ca,0xfff6ea,Math.min(.28,indirect*.15))
+      const fill = new T.HemisphereLight(tint(0xffe6ca),tint(0xfff6ea),Math.min(.28,indirect*.15))
       scene.add(fill)
     }
-    const sun = new T.DirectionalLight(0xfff1d6,evening ? 0 : 2.3)
+    const sun = new T.DirectionalLight(tint(0xfff1d6),evening ? 0 : 2.3)
     sun.position.set(cx+280,530,cz+190)
     sun.target.position.set(cx,0,cz)
     sun.castShadow = !evening
@@ -234,7 +240,7 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
       controls?.dispose()
       disposeModel(scene)
     }
-  },[L,layout.items,layout.flooring,floor,walk,hide,room,reset,evening,lights,point,editing,solo,flooring,highlighted])
+  },[L,layout.items,layout.flooring,floor,walk,hide,room,reset,evening,lights,point,editing,solo,flooring,highlighted,colorCheck])
   return <div className={["scene",evening && "evening",panel && "tools-open",flooring && "floor-pick",placing && !walk && "placing"].filter(Boolean).join(" ")}>
     <canvas tabIndex={0} ref={canvas} aria-label={walk ? "Walk through the floor" : "Orbit the floor in 3D"} />
     <div className="scene-tools">
@@ -248,7 +254,7 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
         {rooms.map((r,i)=><option key={i} value={i}>{r.name}</option>)}
       </select>}
       {(["Lights","Flooring"] as const).map(name=><button key={name} aria-expanded={panel===name} onClick={()=>openPanel(panel===name ? null : name)}>{name}</button>)}
-      <button aria-label={evening ? "Day lighting" : "Evening lighting"} onClick={()=>setEvening(!evening)}>{evening ? "Day" : "Evening"}</button>
+      <button aria-label={evening ? "Day lighting" : "Evening lighting"} onClick={()=>{setEvening(!evening);setNeutral(false)}}>{evening ? "Day" : "Evening"}</button>
       <button onClick={toggle}>{hide ? "Show" : "Hide"} items</button>
       <button onClick={()=>setReset(n=>n+1)}>Reset view</button>
     </div>
@@ -257,7 +263,7 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
         <button onClick={()=>openPanel(null)} aria-label="Close panel">✕</button></div>
       {editing ? <LightTools proposed={proposed} setProposed={setProposed} layout={layout} lights={lights} point={point} select={setSelected} solo={solo} setSolo={setSolo}
         walk={walk} placing={placing} place={setPlacing} limit={limit}/> :
-        <FlooringTools layout={layout} floor={floor} area={area} onArea={setArea}/>}
+        <FlooringTools neutral={neutral} setNeutral={setNeutral} layout={layout} floor={floor} area={area} onArea={setArea}/>}
     </aside>}
     <p className="scene-error" role="alert" ref={error} />
       {walk && <div className="pad">{["Forward","Right","Back","Left"].map((label,i)=>{

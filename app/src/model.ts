@@ -1,3 +1,4 @@
+import { surfaceSample } from "./surfaces"
 import { ceilingHeight } from "./lighting"
 import * as T from "three"
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js"
@@ -124,51 +125,6 @@ function furnish(scene: T.Scene, item: Item) {
   }
 }
 
-// Repeatable surface variation keeps the same finish when switching views.
-function flooring(finish: Finish) {
-  const tiled=finishes[finish][2]==="Tile"
-  const wood=finishes[finish][2]==="Wood"
-  const canvas = document.createElement("canvas")
-  canvas.width=canvas.height=256
-  const ctx=canvas.getContext("2d")!
-  let seed=43
-  const random=()=> (seed = seed*16807 % 2147483647)/2147483647
-  ctx.fillStyle=finishes[finish][1]
-  ctx.fillRect(0,0,256,256)
-  if(wood) {
-    for(let x=0;x<256;x+=32) {
-      ctx.fillStyle=random()>.5 ? "#ffffff12" : "#38170012"
-      ctx.fillRect(x,0,32,256)
-      ctx.fillStyle="#44281066"
-      ctx.fillRect(x,0,1,256)
-      ctx.fillRect(x,random()*256,32,1)
-      for(let j=0;j<45;j++) {
-        const a=x+3+random()*26,b=random()*256
-        ctx.strokeStyle=random()>.5 ? "#fff8e322" : "#502c151f"
-        ctx.beginPath()
-        ctx.moveTo(a,b)
-        ctx.bezierCurveTo(a-4,b-42,a+4,b-55,a,b-90)
-        ctx.stroke()
-      }
-    }
-  }
-  if(tiled) for(let n=0;n<4;n++) {
-    for(let m=0;m<4;m++) {
-      ctx.fillStyle = random()>.5 ? "#ffffff17" : "#00000014"
-      ctx.fillRect(n*64,m*64,64,64)
-      ctx.strokeStyle="#ddd7cd";ctx.strokeRect(n*64,m*64,64,64)
-    }
-  }
-  for(let i=0;i<(wood ? 6000 : 42000);i++) {
-    ctx.fillStyle=random()>.5 ? "#ffffff19" : "#00000020"
-    ctx.fillRect(random()*256,random()*256,tiled ? 4 : 1,tiled ? 3 : 2)
-  }
-  const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace
-  map.wrapS=map.wrapT=T.RepeatWrapping
-  return map
-}
-
 export function buildModel(scene: T.Scene, L: ReturnType<typeof P.buildLevel>, items: Item[], walk: boolean, evening: boolean, choices:Flooring = {}) {
   const height = ceilingHeight(L.key)
   const walls: Rect[] = P.wallBlocks(L)
@@ -188,12 +144,15 @@ export function buildModel(scene: T.Scene, L: ReturnType<typeof P.buildLevel>, i
   const finishFor = (room:typeof rooms[number]) => choices[L.key+":"+room.name] ??
     (L.key==="b" ? "concrete" : /bath|kitchen/i.test(room.name) ? "tile" : "carpet")
   function cover(r:Rect, finish:Finish) {
-    const map= flooring(finish)
+    const map=new T.CanvasTexture(surfaceSample(finish))
+    map.colorSpace=T.SRGBColorSpace
+    map.wrapS=map.wrapT=T.RepeatWrapping
+    map.anisotropy=4
     map.repeat.set(r.w/48,r.h/48)
     map.offset.set(r.x/48,-(r.y+r.h)/48)
     const surface=solid(r,"#ffffff",0,.04)
     surface.material.map=map
-    surface.material.roughness=finishes[finish][2]==="Carpet" ? 1 : .55
+    surface.material.roughness={Wood:.55,Tile:.4,Carpet:1,Concrete:.86}[finishes[finish][2]]
   }
   for(const room of rooms) cover(room,finishFor(room))
   for(const d of L.doors) {

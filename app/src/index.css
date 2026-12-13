@@ -273,8 +273,8 @@ svg.plan.tool { cursor: crosshair }
 
 .app.viewing { grid-template: "top" auto "stage" minmax(0,1fr) / minmax(0,1fr) }
 .scene { position: absolute; inset: 0; background: radial-gradient(ellipse, #fffdf7, #e9e5dc); overflow: hidden }
-.scene canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; filter: drop-shadow(0 12px 14px #49362926) }
-.scene canvas:active { cursor: grabbing }
+.scene > canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; filter: drop-shadow(0 12px 14px #49362926) }
+.scene > canvas:active { cursor: grabbing }
 .scene-tools, .scene-tip, .pad, .scene-error {
   position: absolute; left: 16px; background: #fffdf8ef; padding: 5px; border-radius: 12px;
   box-shadow: 0 2px 12px #37291416; border: 1px solid #392e1f15;
@@ -301,7 +301,7 @@ svg.plan.tool { cursor: crosshair }
 }
 .scene-error:empty { display: none }
 .scene.evening { background: radial-gradient(ellipse,#495265,#172131) }
-.scene canvas:focus { outline-offset: -3px }
+.scene > canvas:focus { outline-offset: -3px }
 @media(max-width: 600px) {
   .scene-tools select { max-width: 108px }
   .scene-tools button { padding: 8px 5px }
@@ -316,7 +316,7 @@ svg.plan.tool { cursor: crosshair }
 }
 
 .scene-tools button[aria-expanded=true], .scene .restore[aria-pressed=true] { background: #254940; color: white }
-.scene.placing canvas { cursor: crosshair }
+.scene.placing > canvas { cursor: crosshair }
 .scene-panel {
   position: absolute; top: 0; bottom: 0; right: 0; width: 280px; padding: 12px 16px 18px;
   background: #fffdf9; border-left: 1px solid var(--line); overflow: auto;
@@ -332,14 +332,12 @@ svg.plan.tool { cursor: crosshair }
 .samples button { display: grid; justify-items: center; gap: 4px; border: 1px solid #e5dfd7; font-size: 12px }
 .samples button[aria-pressed=true] { background: #e6f0eb; color: #173e35; border-color: #38685b }
 .samples .type-ico { width: 24px; height: 24px }
-.sample { width: 100%; height: 44px; border-radius: 5px; background-image: repeating-linear-gradient(92deg, #ffffff16, transparent 3px, #20100019 4px), repeating-linear-gradient(90deg, transparent 0 14px,#3421076b 14px 15px) }
-.sample.tile { background-image: linear-gradient(#fff7 1px,transparent 1px), linear-gradient(90deg,#fff7 1px,transparent 1px); background-size: 22px 22px }
-.sample.carpet,.sample.concrete { background-image: radial-gradient(#fff2 1px, transparent 1px); background-size: 3px 3px }
-.tools-open canvas { width: calc(100% - 280px) }
+.sample { width: 100%; min-width: 0; object-fit: cover; border-radius: 5px }
+.tools-open > canvas { width: calc(100% - 280px) }
 .tools-open .scene-tools { max-width: calc(100% - 306px) }
 .tools-open .pad { right: 294px }
 @media(max-width:760px) {
-  .tools-open canvas { width: 100%; height: 54% }
+  .tools-open > canvas { width: 100%; height: 54% }
   .tools-open .scene-tools { max-width: calc(100% - 16px); top: 6px; left: 8px; gap: 1px }
   .tools-open .scene-panel { top: 54%; left: 0; width: 100%; border-top: 1px solid var(--line); padding: 6px 12px 16px; gap: 7px }
   .tools-open .scene-tip { display: none }
@@ -359,8 +357,8 @@ svg.plan.tool { cursor: crosshair }
 .finish-filter button[aria-pressed=true] { background: white; box-shadow: 0 1px 3px #34210722 }
 .finishes button { padding: 5px; line-height: 1.35 }
 .finishes .sample { height: 37px }
-.scene.floor-pick canvas { cursor: pointer }
-.scene.floor-pick canvas:active { cursor: grabbing }
+.scene.floor-pick > canvas { cursor: pointer }
+.scene.floor-pick > canvas:active { cursor: grabbing }
 @media(max-width:760px) {
   .floor-target { top: -6px; padding: 6px 0; margin: -6px 0; gap: 4px }
   .finishes .sample { height: 28px }
