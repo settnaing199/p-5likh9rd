@@ -24,7 +24,7 @@
   }
 
   function parseLen(str) {
-    const s = String(str).trim().toLowerCase().replace(/feet|foot|ft/g, "'")
+    const s = String(str).replace(/(\d)½/g, "$1.5").trim().toLowerCase().replace(/feet|foot|ft/g, "'")
       .replace(/inches|inch|in/g, '"').replace(/\s+/g, " ");
     let m = s.match(/^(\d+(?:\.\d+)?)\s*'\s*(?:(\d+(?:\.\d+)?)\s*"?)?$/);
     if (m) return +m[1] * 12 + (m[2] ? +m[2] : 0);
@@ -55,6 +55,13 @@
 
   function contains(r, x, y) {
     return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  }
+
+  // Check each neighbor separately, even when another touches part of the same side.
+  function sideGap(a, b) {
+    const dx = Math.max(a.x - b.x - b.w, b.x - a.x - a.w);
+    const dy = Math.max(a.y - b.y - b.h, b.y - a.y - a.h);
+    return Math.min(dx, dy) < 0 ? Math.max(0, dx, dy) : Infinity;
   }
 
   /* Clear distance from rect to the room walls or the nearest rect in the
@@ -280,6 +287,25 @@
     return { ...base, key, rooms, doors, added: placed, removed };
   }
 
+  // Solid wall footprints left after cutting the same openings as the plan.
+  function wallBlocks(level) {
+    const open = walls(level, level.key).filter(w => isRemoved(level.key, level.removed, w));
+    let solids = level.blocks;
+    for (const cut of [...level.rooms, ...open, ...level.doors, ...level.windows]) {
+      solids = solids.flatMap(r => {
+        const x = Math.max(r.x, cut.x), y = Math.max(r.y, cut.y);
+        const right = Math.min(r.x + r.w, cut.x + cut.w), bottom = Math.min(r.y + r.h, cut.y + cut.h);
+        if (right <= x || bottom <= y) return [r];
+        return [
+          { ...r, h: y - r.y }, { ...r, y: bottom, h: r.y + r.h - bottom },
+          { x: r.x, y, w: x - r.x, h: bottom - y },
+          { x: right, y, w: r.x + r.w - right, h: bottom - y },
+        ].filter(b => b.w > .02 && b.h > .02);
+      });
+    }
+    return solids;
+  }
+
   /* Open spaces: rooms joined through removed walls, with a size when the
    * result is a plain rectangle and square feet otherwise. */
   function spaces(level) {
@@ -402,6 +428,7 @@
   function swapItem(it, [name, kind, w, d], room) {
     const of = footprint(it), g = gaps(of, room, []);
     const n = { ...it, name, kind, w, d };
+    delete n.ht;
     delete n.soft;
     if (kind === "rug") n.soft = true;
     const nf = footprint(n), touch = v => v <= 0.5;
@@ -528,8 +555,8 @@
   }
 
   return {
-    fmtLen, parseLen, footprint, rotateItem, overlaps, contains, gaps, snapRect,
-    roomAt, collisions, LEVELS, CATALOG, currentItems, alternatives, swapItem, walls, effectiveRoom, splitRooms, buildLevel, spaces, doorIn, gid,
+    fmtLen, parseLen, footprint, rotateItem, overlaps, contains, gaps, sideGap, snapRect,
+    roomAt, collisions, LEVELS, CATALOG, currentItems, alternatives, swapItem, walls, effectiveRoom, splitRooms, buildLevel, wallBlocks, spaces, doorIn, gid,
     isRemoved, problems, height, idRect, within,
     LIGHT_TYPES, OUTLET_TYPES, STATUS, ELEC_CATALOG, newPoint, electricalToday, mountHeight, elecProblems, darkRooms,
   };

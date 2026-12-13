@@ -140,7 +140,14 @@ function Choice<T extends string>({ label, value, items, onChange, icons }: {
 function ItemPanel({ it, layout }: { it: Item; layout: Layout }) {
   const L = level(it.floor, layout.walls)
   const set = (n: Item) => transact(() => edit.setItem(layout.id, confine(L, n) || n))
-  const { room, g } = gapsFor(it, L, layout.items)
+  const { room, g, f } = gapsFor(it, L, layout.items)
+  const tight = it.soft ? [] : layout.items.flatMap(other => {
+    if (other.floor !== it.floor || other.id === it.id || other.soft) return []
+    const neighbor = P.footprint(other)
+    if (!P.overlaps(room, neighbor)) return []
+    const distance = P.sideGap(f, neighbor)
+    return distance > .25 && distance < 18 ? [P.fmtLen(distance) + " to " + other.name] : []
+  })
   const probs = (P.problems(L, layout.items.filter(i => i.floor === it.floor)) as Map<string, string[]>).get(it.id)
   const alts = (P.alternatives(it.kind) as Entry[]).filter(e => e[0] !== it.name)
   const gap = (k: "left" | "right" | "top" | "bottom", v: number) => {
@@ -163,10 +170,14 @@ function ItemPanel({ it, layout }: { it: Item; layout: Layout }) {
         <LenInput label="Width" value={it.w} onCommit={w => w > 0 && set({ ...it, w })} />
         <LenInput label="Depth" value={it.d} onCommit={d => d > 0 && set({ ...it, d })} />
       </div>
+      {!it.soft && <LenInput label={it.ht == null ? "Height (estimated)" : "Height"} value={P.height(it)} onCommit={ht => ht > 0 && ht <= 1200 && set({ ...it, ht })} />}
+      <p className="hint">Catalog sizes are estimates. {it.kind === "bed" ? "Use the outside of the frame, including the headboard." : "Check the full outside dimensions before buying."}</p>
       {alts.length > 0 && <Choice label="Change to" value={"" as string}
         items={[{ value: "", label: "Same kind, other sizes…" }, ...alts.map(e => ({ value: e[0], label: `${e[0]} · ${P.fmtLen(e[2])} × ${P.fmtLen(e[3])}` }))]}
         onChange={v => { const e = alts.find(a => a[0] === v); if (e) set(P.swapItem(it, e, room)) }} />}
       <Section title="Space around it">
+        <p className="hint">Nearest wall or solid item in each direction. Drawers and door swings need extra space.</p>
+        {tight.length > 0 && <p className="warn">{tight.join(" · ")}. Check walking space and drawer clearance.</p>}
         <div className="two">
           <LenInput label="To the left" value={g.left} onCommit={v => gap("left", v)} />
           <LenInput label="To the right" value={g.right} onCommit={v => gap("right", v)} />

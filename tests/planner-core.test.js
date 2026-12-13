@@ -283,3 +283,32 @@ test("a tall item in front of a low outlet hides it; a fridge or a counter outle
   assert.equal(P.mountHeight("About 6 ft 6 in"), 78);
   assert.equal(P.mountHeight("Behind fridge"), null);
 });
+
+test("3D wall blocks respect moved openings, added partitions and removed walls", () => {
+  const lr = P.LEVELS.f1.rooms[0];
+  const wall = { id: "w1", floor: "f1", o: "h", at: lr.y + 120, t: 4.5, px: 50, py: lr.y + 122 };
+  const door = { id: "d1", floor: "f1", wall: "w1", off: 20, dw: 30 };
+  const blocked = (L, x, y) => P.wallBlocks(L).some(r => x > r.x && x < r.x+r.w && y > r.y && y < r.y+r.h);
+  const L = P.buildLevel("f1", { added: [wall], doors: [door] });
+  assert.ok(blocked(L, 80, wall.at+1));
+  assert.ok(!blocked(L, 35, wall.at+1));
+  assert.ok(blocked(P.buildLevel("f1", {added:[wall], doors:[{...door, off:65}]}), 35, wall.at+1));
+  const kitchen = P.walls(L,"f1").find(w => w.label === "Dining Area ↔ Kitchen");
+  assert.ok(blocked(L, 140, kitchen.y+1));
+  assert.ok(!blocked(P.buildLevel("f1", {removed:[kitchen.id]}), 140, kitchen.y+1));
+});
+
+test("half inch dimensions round trip and a replacement gets its own height", () => {
+  for (const n of [.5, 12.5, 34.5, 75.5]) assert.equal(P.parseLen(P.fmtLen(n)), n);
+  const bed = {name:"Bed",kind:"bed",w:60,d:80,rot:90,x:30,y:30,ht:42};
+  const next = P.swapItem(bed, ["Full bed","bed",54,75], {x:0,y:0,w:180,h:150});
+  assert.equal(P.height(next),25);
+  assert.equal(P.footprint(next).w,75);
+});
+
+test("the nightstand touches the bed but the dresser still has a 7 inch gap", () => {
+  const bed = {x:94,y:0,w:60,h:80};
+  assert.equal(P.sideGap(bed, {x:154,y:0,w:20,h:16}), 0);
+  assert.equal(P.sideGap(bed, {x:161,y:40,w:18,h:60}), 7);
+  assert.equal(P.sideGap(bed, {x:161,y:90,w:18,h:60}), Infinity);
+});

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { lazy, Suspense, useEffect, useState } from "react"
 import { Button } from "@ui-sdk/react/button"
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@ui-sdk/react/dialog"
 import { Field, FieldLabel } from "@ui-sdk/react/field"
@@ -13,6 +13,7 @@ import { FileMenu, FilesPage } from "./Files"
 import { copyLink, currentLayout, edit, history, transact, ui, useLayouts, useUI } from "./store"
 import { onPeople, rename, roomLink, startFrom, useSession } from "./sync"
 
+const Preview = lazy(() => import("./Preview"))
 const MODES: { value: Mode; label: string }[] = [
   { value: "furniture", label: "Furniture" }, { value: "electrical", label: "Lights & outlets" }, { value: "walls", label: "Walls" },
 ]
@@ -30,7 +31,10 @@ export default function App() {
   }, [])
   useEffect(() => onPeople(n => toast(`${n} joined`), () => {}), [])
   useEffect(() => { if (s.note) toast(s.note) }, [s.note])
-  useKeys(layout?.id)
+  const [view, setView] = useState("Plan")
+  const preview = view !== "Plan"
+  if (u.page === "files" && preview) setView("Plan")
+  useKeys(preview ? undefined : layout?.id)
 
   if (s.status !== "ready" || !layout) return <Waiting waiting={s.status === "waiting"} />
   const shared = <>
@@ -63,7 +67,7 @@ export default function App() {
     (issues ? ` · ${issues} need a look` : "") + (selName ? ` · selected: ${selName} (${u.sel!.id})` : "") +
     " · actions take the same arguments as window.planner; call help for a guide"
 
-  return <div className="app">
+  return <div className={preview ? "app viewing" : "app"}>
     <header className="top">
       <button className="back" onClick={() => ui.set({ page: "files", sel: null, tool: "select" })} title="All files" aria-label="All files">
         <svg viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="currentColor" />
@@ -73,14 +77,21 @@ export default function App() {
         <TitleInput id={layout.id} name={layout.name} />
         <FileMenu file={layout} inEditor onRename={() => setRenaming(layout.id)} />
       </div>
-      <SegmentedControl aria-label="Floor" className="seg" value={u.floor} onValueChange={v => v && ui.set({ floor: v as Floor, sel: null })}>
+      <select className="compact-floor" aria-label="Floor" value={u.floor} onChange={e => ui.set({ floor: e.target.value as Floor, sel: null })}>
+        {FLOORS.map(f => <option key={f.key} value={f.key}>{f.name}</option>)}
+      </select>
+      <SegmentedControl aria-label="Floor" className="seg floors" value={u.floor} onValueChange={v => v && ui.set({ floor: v as Floor, sel: null })}>
         <SegmentedControlIndicator />
         {FLOORS.map(f => <SegmentedControlItem key={f.key} value={f.key}>{f.name}</SegmentedControlItem>)}
       </SegmentedControl>
-      <SegmentedControl aria-label="Edit" className="seg" value={u.mode} onValueChange={v => v && ui.set({ mode: v as Mode, sel: null, tool: "select" })}>
+      <SegmentedControl aria-label="View" className="seg views" value={view} onValueChange={v => v && setView(v)}>
+        <SegmentedControlIndicator />
+        {["Plan", "3D", "Walk"].map(v => <SegmentedControlItem key={v} value={v}>{v}</SegmentedControlItem>)}
+      </SegmentedControl>
+      {!preview && <SegmentedControl aria-label="Edit" className="seg" value={u.mode} onValueChange={v => v && ui.set({ mode: v as Mode, sel: null, tool: "select" })}>
         <SegmentedControlIndicator />
         {MODES.map(m => <SegmentedControlItem key={m.value} value={m.value}>{m.label}</SegmentedControlItem>)}
-      </SegmentedControl>
+      </SegmentedControl>}
       <div className="spacer" />
       <div className="history">
         <Button aria-label="Undo" title="Undo (⌘Z)" disabled={!canUndo.undo} onClick={() => history.undo()}><Arrow /></Button>
@@ -89,6 +100,9 @@ export default function App() {
       {right}
     </header>
     <main className="stage">
+      {preview ? <Suspense fallback={<div className="waiting">Preparing your floor…</div>}>
+        <Preview key={u.floor} layout={layout} floor={u.floor} walk={view === "Walk"} hide={u.hideFurniture} toggle={toggleFurniture} />
+      </Suspense> : <>
       <FloorPlanRoot className="plan-wrap" aria-label="Floor plan" value={summary}>
         <Plan layout={layout} />
       </FloorPlanRoot>
@@ -99,8 +113,9 @@ export default function App() {
         <Button aria-label="Zoom out" onClick={() => dispatchEvent(new CustomEvent("plan-view", { detail: "out" }))}>−</Button>
         <Button onClick={() => dispatchEvent(new CustomEvent("plan-view", { detail: "fit" }))}>Fit</Button>
       </div>
+      </>}
     </main>
-    <aside className="panel" aria-label="Details"><Panel layout={layout} /></aside>
+    {!preview && <aside className="panel" aria-label="Details"><Panel layout={layout} /></aside>}
     {shared}
   </div>
 }
