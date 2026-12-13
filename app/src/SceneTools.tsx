@@ -1,6 +1,6 @@
 import { surfaceSample } from "./surfaces"
 import { useState } from "react"
-import { finishes, floorRooms, P, type Finish, type Floor, type Layout, type Point } from "./core"
+import { finishes, type FloorRoom, P, type Finish, type Floor, type Layout, type Point } from "./core"
 import { lightNames } from "./lighting"
 import { typeIcon } from "./glyphs"
 import { edit, transact } from "./store"
@@ -10,22 +10,30 @@ function Swatch({finish}:{finish:Finish}) {
     ref={el=>{el?.getContext("2d")?.drawImage(surfaceSample(finish),0,0)}} />
 }
 
-export function FlooringTools({layout,floor,area,onArea,neutral,setNeutral}:{
-  neutral:boolean; setNeutral:(on:boolean)=>void
+export function FlooringTools({rooms,layout,floor,area,onArea,neutral,setNeutral}:{
+  rooms:FloorRoom[]; neutral:boolean; setNeutral:(on:boolean)=>void
   layout:Layout; floor:Floor; area:string; onArea:(area:string)=>void
 }) {
   const [material,setMaterial]=useState<string>("Wood")
-  const names=floorRooms(floor)
-  const keys=(area ? [area] : names).map(name=>floor+":"+name)
+  const areas=new Map(rooms.map(r=>[r.finishKeys[0],r]))
+  const targets=rooms.filter(r=>!area || r.finishKeys[0]===area)
   const apply=(finish?:Finish)=>transact(()=>{
-    for(const key of keys) edit.setFinish(layout.id,key,finish)
+    if(!area) {
+      for(const key of new Set(rooms.flatMap(r=>r.finishKeys))) {
+        edit.setFinish(layout.id,floor+":"+key,key.startsWith("@") ? undefined : finish)
+      }
+    } else {
+      // Restoring one side must also override any inherited custom finish.
+      const value=finish ?? (area.startsWith("@") ? P.floorFinish(floor,targets[0]) : undefined)
+      edit.setFinish(layout.id,floor+":"+area,value)
+    }
   })
   return <>
     <div className="floor-target">
       <small>Tap a room in the scene to select it.</small>
       <select aria-label="Flooring area" value={area} onChange={e=>onArea(e.target.value)}>
         <option value="">Whole floor</option>
-        {names.map(name=><option key={name}>{name}</option>)}
+        {[...areas].map(([key,r])=><option key={key} value={key}>{r.name}</option>)}
       </select>
       <label><input type="checkbox" checked={neutral} onChange={e=>setNeutral(e.target.checked)}/> Preview in neutral light</label>
       <div className="finish-filter" role="group" aria-label="Material">
@@ -35,12 +43,12 @@ export function FlooringTools({layout,floor,area,onArea,neutral,setNeutral}:{
     </div>
     <div className="samples finishes">
       {(Object.keys(finishes) as Finish[]).filter(f=>finishes[f][2]===material).map(f=>
-        <button key={f} aria-pressed={keys.every(key=>layout.flooring?.[key]===f)} onClick={()=>apply(f)}>
+        <button key={f} aria-pressed={targets.every(r=>P.floorFinish(floor,r,layout.flooring)===f)} onClick={()=>apply(f)}>
           <Swatch finish={f} />{finishes[f][0]}
         </button>)}
     </div>
     <button className="restore" onClick={()=>apply()}>Restore original flooring</button>
-    <small>Changes save to this file using the original room boundaries. Colors are approximate. Check a real sample in your room.</small>
+    <small>Each side of a divider can have its own finish. Colors are approximate. Check a real sample in your room.</small>
   </>
 }
 

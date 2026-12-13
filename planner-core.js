@@ -243,26 +243,37 @@
    * splitting it in two. o = "h" (runs left-right) or "v"; at = the wall's
    * top or left edge; t = thickness. Each half keeps at least a foot. */
   function splitRooms(rooms, added) {
-    rooms = rooms.map(r => ({ ...r }));
+    rooms = rooms.map(r => ({ ...r, finishKeys: [r.name] }));
     const placed = [];
     for (const a of added) {
       const i = rooms.findIndex(r => contains(r, a.px, a.py));
       if (i < 0) continue;
       const r = rooms[i], t = a.t;
+      // Each side follows its divider when moved and inherits the parent's finish.
+      const half = side => ({ ...r, name: r.name + " (" + side + ")",
+        finishKeys: ["@" + a.id + ":" + side, ...r.finishKeys] });
       if ((a.o === "h" ? r.h : r.w) < 24 + t) continue;      // no room for a foot on each side
       if (a.o === "h") {
         const at = Math.min(Math.max(a.at, r.y + 12), r.y + r.h - 12 - t);
-        rooms.splice(i, 1, { ...r, name: `${r.name} (rear)`, h: at - r.y },
-          { ...r, name: `${r.name} (front)`, y: at + t, h: r.y + r.h - at - t });
+        rooms.splice(i, 1, { ...half("rear"), h: at - r.y },
+          { ...half("front"), y: at + t, h: r.y + r.h - at - t });
         placed.push({ id: a.id, o: "h", x: r.x, y: at, w: r.w, h: t, min: r.y + 12, max: r.y + r.h - 12 - t });
       } else {
         const at = Math.min(Math.max(a.at, r.x + 12), r.x + r.w - 12 - t);
-        rooms.splice(i, 1, { ...r, name: `${r.name} (left)`, w: at - r.x },
-          { ...r, name: `${r.name} (right)`, x: at + t, w: r.x + r.w - at - t });
+        rooms.splice(i, 1, { ...half("left"), w: at - r.x },
+          { ...half("right"), x: at + t, w: r.x + r.w - at - t });
         placed.push({ id: a.id, o: "v", x: at, y: r.y, w: t, h: r.h, min: r.x + 12, max: r.x + r.w - 12 - t });
       }
     }
     return { rooms, placed };
+  }
+
+  function floorFinish(floor, room, choices = {}) {
+    for (const key of room.finishKeys) {
+      const value = choices[floor + ":" + key];
+      if (value) return value;
+    }
+    return floor === "b" ? "concrete" : /bath|kitchen/i.test(room.name) ? "tile" : "carpet";
   }
 
   /* One floor as a layout has it: added walls split rooms, doors added or
@@ -573,7 +584,7 @@
 
   return {
     fmtLen, parseLen, footprint, rotateItem, overlaps, contains, gaps, sideGap, snapRect,
-    roomAt, collisions, LEVELS, CATALOG, currentItems, alternatives, swapItem, walls, effectiveRoom, splitRooms, buildLevel, wallBlocks, spaces, doorIn, gid,
+    roomAt, collisions, LEVELS, CATALOG, currentItems, alternatives, swapItem, walls, effectiveRoom, splitRooms, floorFinish, buildLevel, wallBlocks, spaces, doorIn, gid,
     isRemoved, problems, height, idRect, within,
     ceilingFixtures, ceilingType, LIGHT_TYPES, OUTLET_TYPES, STATUS, ELEC_CATALOG, newPoint, electricalToday, mountHeight, elecProblems, darkRooms,
   };

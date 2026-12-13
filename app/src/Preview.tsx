@@ -1,14 +1,14 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import * as T from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
-import { newId, P, placePoint, bounds, isFurniture, level, type Floor, type Layout, type Rect } from "./core"
+import { newId, P, placePoint, bounds, isFurniture, level, type Floor, type FloorRoom, type Layout, type Rect } from "./core"
 import { fixture, disposeModel } from "./lighting"
 import { FlooringTools, LightTools } from "./SceneTools"
 import { edit, transact } from "./store"
 import { buildModel } from "./model"
 
 const limit = 10
-type Room = Rect & { name: string; label: boolean }
+type Room = FloorRoom & { label: boolean }
 type Props = { layout: Layout; floor: Floor; walk: boolean; hide: boolean; toggle: () => void }
 const directions: Record<string, number> = { w:0, arrowup:0, d:1, arrowright:1, s:2, arrowdown:2, a:3, arrowleft:3 }
 
@@ -26,7 +26,8 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
   const rooms = (L.rooms as Room[]).filter(r => r.label !== false)
   const room = rooms[roomIndex] ?? rooms[0]
   const [panel,setPanel]=useState<"Lights"|"Flooring"|null>(null)
-  const [area,setArea]=useState(P.LEVELS[floor].rooms[0].name as string)
+  const [selection,setArea]=useState(room.finishKeys[0])
+  const area=selection==="" || L.rooms.some((r:Room)=>r.finishKeys[0]===selection) ? selection : room.finishKeys[0]
   const [selected,setSelected]=useState("")
   const [proposed,setProposed]=useState(true)
   const [solo,setSolo]=useState(false)
@@ -44,13 +45,13 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
     setSolo(false)
     if(next==="Lights") setEvening(true)
     if(next==="Flooring") setNeutral(!evening)
-    if(walk && next==="Flooring") setArea(P.roomAt(P.LEVELS[floor],room.x+room.w/2,room.y+room.h/2)?.name ?? "")
+    if(walk && next==="Flooring") setArea(room.finishKeys[0])
     if(walk && next==="Lights" && !selected) setSelected(lights.find(p=>P.roomAt(L,p.x,p.y)===room)?.id ?? "")
   }
   const pick = useEffectEvent((id:string|undefined,position:T.Vector3|null)=>{
     if(flooring) {
-      const target=position && P.roomAt(P.LEVELS[floor],position.x,position.z)
-      if(target) setArea(target.name)
+      const target=position && P.roomAt(L,position.x,position.z)
+      if(target) setArea(target.finishKeys[0])
       return
     }
     if(placing && !walk && editing) {
@@ -92,8 +93,8 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
     const blocks = buildModel(scene,L,layout.items.filter(i=>i.floor===floor && !(hide && isFurniture(i))),walk,evening,layout.flooring)
     if(highlighted!==null) {
       const border=new T.MeshBasicMaterial({color:0x20b99e, toneMapped:false})
-      for(const r of P.LEVELS[floor].rooms as Room[]) {
-        if(highlighted && highlighted!==r.name) continue
+      for(const r of L.rooms as Room[]) {
+        if(highlighted && highlighted!==r.finishKeys[0]) continue
         for(const side of [0,1]) {
           const edge=new T.Mesh(new T.BoxGeometry(r.w,.15,1.7),border)
           edge.position.set(r.x+r.w/2,.19,r.y+1.5+side*(r.h-3))
@@ -248,7 +249,7 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
         const next=rooms[Number(e.target.value)]
         setRoom(Number(e.target.value))
         setSelected(lights.find(p=>P.roomAt(L,p.x,p.y)===next)?.id ?? "")
-        setArea(P.roomAt(P.LEVELS[floor],next.x+next.w/2,next.y+next.h/2)?.name ?? "")
+        setArea(next.finishKeys[0])
         setSolo(false)
       }}>
         {rooms.map((r,i)=><option key={i} value={i}>{r.name}</option>)}
@@ -263,7 +264,7 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
         <button onClick={()=>openPanel(null)} aria-label="Close panel">✕</button></div>
       {editing ? <LightTools proposed={proposed} setProposed={setProposed} layout={layout} lights={lights} point={point} select={setSelected} solo={solo} setSolo={setSolo}
         walk={walk} placing={placing} place={setPlacing} limit={limit}/> :
-        <FlooringTools neutral={neutral} setNeutral={setNeutral} layout={layout} floor={floor} area={area} onArea={setArea}/>}
+        <FlooringTools rooms={L.rooms} neutral={neutral} setNeutral={setNeutral} layout={layout} floor={floor} area={area} onArea={setArea}/>}
     </aside>}
     <p className="scene-error" role="alert" ref={error} />
       {walk && <div className="pad">{["Forward","Right","Back","Left"].map((label,i)=>{

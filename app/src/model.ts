@@ -2,7 +2,7 @@ import { surfaceSample } from "./surfaces"
 import { ceilingHeight } from "./lighting"
 import * as T from "three"
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js"
-import { finishes, type Finish, type Flooring, P, type Item, type Rect } from "./core"
+import { finishes, type Finish, type FloorRoom, type Flooring, P, type Item, type Rect } from "./core"
 
 const walnut = "#85583d", oak = "#bc885d", linen = "#fff7e9", sage = "#60847b", metal = "#394342"
 
@@ -139,10 +139,8 @@ export function buildModel(scene: T.Scene, L: ReturnType<typeof P.buildLevel>, i
         box(scene,"#503928",block.x+block.w/2,height-5,block.y+z,block.w,5,2)
     }
   }
-  // Use the original room boundaries so partitions can move without losing finishes.
-  const rooms = P.LEVELS[L.key].rooms as (Rect & {name:string})[]
-  const finishFor = (room:typeof rooms[number]) => choices[L.key+":"+room.name] ??
-    (L.key==="b" ? "concrete" : /bath|kitchen/i.test(room.name) ? "tile" : "carpet")
+  const rooms = L.rooms as FloorRoom[]
+  const finishFor = (room:FloorRoom):Finish => P.floorFinish(L.key,room,choices)
   function cover(r:Rect, finish:Finish) {
     const map=new T.CanvasTexture(surfaceSample(finish))
     map.colorSpace=T.SRGBColorSpace
@@ -160,9 +158,7 @@ export function buildModel(scene: T.Scene, L: ReturnType<typeof P.buildLevel>, i
     if(adjacent) cover(d,finishFor(adjacent))
   }
   for(const w of P.walls(L,L.key)) if(P.isRemoved(L.key,L.removed,w)) {
-    const r=L.rooms[w.rooms[0]]
-    const base=P.roomAt(P.LEVELS[L.key],r.x+r.w/2,r.y+r.h/2)
-    if(base) cover(w,finishFor(base))
+    cover(w,finishFor(rooms[w.rooms[0]]))
   }
   // Upper walls are invisible in the cutaway but still occlude ceiling lights.
   const occluder = (r:Rect, base:number) => {

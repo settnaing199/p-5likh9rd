@@ -71,13 +71,16 @@ export const finishes = {
 } as const
 export type Finish = keyof typeof finishes
 export type Flooring = Record<string,Finish>
-export const floorRooms = (floor:Floor) => [...new Set<string>(P.LEVELS[floor].rooms.map((r:{name:string})=>r.name))]
-export function cleanFlooring(raw:unknown): Flooring | undefined {
+export type FloorRoom = Rect & {name:string; finishKeys:string[]}
+export function cleanFlooring(raw:unknown,walls:Walls): Flooring | undefined {
   if (!raw || typeof raw!=="object") return
   const result:Flooring = {}
-  for (const {key} of FLOORS) for(const name of floorRooms(key)) {
-    const id=key+":"+name, value=(raw as Record<string,unknown>)[id]
-    if(typeof value==="string" && Object.hasOwn(finishes,value)) result[id]=value as Finish
+  for (const {key} of FLOORS) {
+    const rooms = P.buildLevel(key,walls).rooms as FloorRoom[]
+    for(const name of new Set(rooms.flatMap(r=>r.finishKeys))) {
+      const id=key+":"+name, value=(raw as Record<string,unknown>)[id]
+      if(typeof value==="string" && Object.hasOwn(finishes,value)) result[id]=value as Finish
+    }
   }
   return Object.keys(result).length ? result : undefined
 }

@@ -62,16 +62,17 @@ const values = <T>(m: unknown, clean: (v: unknown) => T | null): T[] =>
 const keys = (m: unknown) => (m instanceof Y.Map ? [...m.keys()] : [])
 
 function toLayout(id: string, m: Y.Map<unknown>): Layout {
+  const walls = cleanWalls({
+    added: values(m.get("added"), v => v), doors: values(m.get("doors"), v => v),
+    removed: keys(m.get("removed")), removedDoors: keys(m.get("removedDoors")),
+  })
   return {
     id, name: String(m.get("name") ?? "Untitled").slice(0, 200), order: Number(m.get("order")) || 0,
     updated: Number(m.get("updated")) || Number(m.get("order")) || 0,
-    flooring: cleanFlooring(Object.fromEntries([...m.entries()].filter(([k])=>k.startsWith("finish:")).map(([k,v])=>[k.slice(7),v]))),
+    flooring: cleanFlooring(Object.fromEntries([...m.entries()].filter(([k])=>k.startsWith("finish:")).map(([k,v])=>[k.slice(7),v])),walls),
     items: values(m.get("items"), cleanItem),
     elec: values(m.get("elec"), cleanPoint),
-    walls: cleanWalls({
-      added: values(m.get("added"), v => v), doors: values(m.get("doors"), v => v),
-      removed: keys(m.get("removed")), removedDoors: keys(m.get("removedDoors")),
-    }),
+    walls,
   }
 }
 
@@ -145,7 +146,7 @@ export function addLayout(name: string, data: Partial<Pick<Layout, "items" | "el
   m.set("name", name.trim().slice(0, 200) || "Untitled")
   m.set("order", order)
   m.set("updated", Date.now())
-  for (const [key,value] of Object.entries(cleanFlooring(data.flooring) ?? {})) m.set("finish:"+key,value)
+  for (const [key,value] of Object.entries(cleanFlooring(data.flooring,walls) ?? {})) m.set("finish:"+key,value)
   m.set("items", fill((data.items || []).map(cleanItem).filter((v): v is Item => !!v)))
   m.set("elec", fill((data.elec || []).map(cleanPoint).filter((v): v is Point => !!v)))
   m.set("added", fill(walls.added))
@@ -186,13 +187,15 @@ export function readPlan(data: unknown): Omit<Layout, "id" | "order">[] {
     : null
   if (!list || !list.length) throw new Error("That file has no layouts in it.")
   const house = houseToday()
-  return list.map((l: Record<string, unknown>) => ({
-    name: String(l.name ?? "Untitled").slice(0, 200),
-    items: (Array.isArray(l.items) ? l.items : []).map(cleanItem).filter((v): v is Item => !!v),
-    elec: Array.isArray(l.elec) ? l.elec.map(cleanPoint).filter((v): v is Point => !!v) : house.elec,
-    flooring: cleanFlooring(l.flooring),
-    walls: cleanWalls(l.walls),
-  }))
+  return list.map((l: Record<string, unknown>) => {
+    const walls=cleanWalls(l.walls)
+    return {
+      name: String(l.name ?? "Untitled").slice(0, 200),
+      items: (Array.isArray(l.items) ? l.items : []).map(cleanItem).filter((v): v is Item => !!v),
+      elec: Array.isArray(l.elec) ? l.elec.map(cleanPoint).filter((v): v is Point => !!v) : house.elec,
+      flooring: cleanFlooring(l.flooring,walls), walls,
+    }
+  })
 }
 export function importPlan(data: unknown, origin = LOCAL) {
   const list = readPlan(data)

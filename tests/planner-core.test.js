@@ -328,3 +328,29 @@ test("a recessed beam is narrower and sharper than a flush mount, with a higher 
   assert.ok(recessed.softness < flush.softness);
   assert.ok(recessed.drop < pendant.drop);
 });
+
+test("bath flooring follows each side when a divider moves and falls back when removed", () => {
+  const split = at => P.buildLevel("f1", {added:[{id:"divider",floor:"f1",o:"v",at,t:4.5,px:at+2,py:60}]});
+  const finishes = {"f1:Bath":"sage"};
+  const at = (level,x) => P.floorFinish("f1",P.roomAt(level,x,60),finishes);
+  const bath = split(57.5);
+  assert.equal(at(bath,20),"sage");
+  assert.equal(at(bath,80),"sage");
+  finishes["f1:@divider:right"]="ivory";
+  assert.equal(at(bath,50),"sage");
+  assert.equal(at(bath,80),"ivory");
+  assert.equal(at(split(40),50),"ivory");
+  assert.equal(at(P.buildLevel("f1"),80),"sage");
+});
+
+test("a second partition inherits only the side it divides", () => {
+  const level = P.buildLevel("f1",{added:[
+    {id:"a",floor:"f1",o:"v",at:57.5,t:4.5,px:59,py:60},
+    {id:"b",floor:"f1",o:"h",at:52,t:4.5,px:25,py:54},
+  ]});
+  const finishes = {"f1:@a:left":"sage","f1:@b:rear":"clay"};
+  const at = (x,y) => P.floorFinish("f1",P.roomAt(level,x,y),finishes);
+  assert.equal(at(25,30),"clay");
+  assert.equal(at(25,80),"sage");
+  assert.equal(at(80,30),"tile");
+});
