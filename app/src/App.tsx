@@ -13,6 +13,7 @@ import { FileMenu, FilesPage } from "./Files"
 import { copyLink, currentLayout, edit, history, transact, ui, useLayouts, useUI } from "./store"
 import { onPeople, rename, roomLink, startFrom, useSession } from "./sync"
 
+const Electrical = lazy(() => import("./Electrical"))
 const Preview = lazy(() => import("./Preview"))
 const MODES: { value: Mode; label: string }[] = [
   { value: "furniture", label: "Furniture" }, { value: "electrical", label: "Lights & outlets" }, { value: "walls", label: "Walls" },
@@ -57,6 +58,7 @@ export default function App() {
   const [view, setView] = useState("Plan")
   const [showPreviews, setShowPreviews] = useState(false)
   const planClicks = useRef(0)
+  const electrical = view === "Electrical"
   const preview = view !== "Plan"
   if (u.page === "files" && preview) setView("Plan")
   useKeys(preview ? undefined : layout?.id)
@@ -106,6 +108,7 @@ export default function App() {
         <TitleInput id={layout.id} name={layout.name} />
         <FileMenu file={layout} inEditor onRename={() => setRenaming(layout.id)} />
       </div>
+      {!electrical && <>
       <select className="compact-floor" aria-label="Floor" value={u.floor} onChange={e => ui.set({ floor: e.target.value as Floor, sel: null })}>
         {FLOORS.map(f => <option key={f.key} value={f.key}>{f.name}</option>)}
       </select>
@@ -113,11 +116,13 @@ export default function App() {
         <SegmentedControlIndicator />
         {FLOORS.map(f => <SegmentedControlItem key={f.key} value={f.key}>{f.name}</SegmentedControlItem>)}
       </SegmentedControl>
+      </>}
       <SegmentedControl aria-label="View" className="seg views" value={view} onValueChange={v => v && setView(v)}>
         <SegmentedControlIndicator />
         <SegmentedControlItem data-plan-button="" value="Plan">Plan</SegmentedControlItem>
         {showPreviews && <SegmentedControlItem value="3D">3D</SegmentedControlItem>}
         {showPreviews && <SegmentedControlItem value="Walk">Walk</SegmentedControlItem>}
+        {showPreviews && <SegmentedControlItem value="Electrical">Electrical</SegmentedControlItem>}
       </SegmentedControl>
       {!preview && <SegmentedControl aria-label="Edit" className="seg" value={u.mode} onValueChange={v => v && ui.set({ mode: v as Mode, sel: null, tool: "select" })}>
         <SegmentedControlIndicator />
@@ -132,7 +137,7 @@ export default function App() {
     </header>
     <main className="stage">
       {preview ? <Suspense fallback={<div className="waiting">Preparing your floor…</div>}>
-        <Preview key={u.floor} layout={layout} floor={u.floor} walk={view === "Walk"} hide={u.hideFurniture} toggle={toggleFurniture} />
+        {electrical ? <Electrical key={layout.id} layout={layout} /> : <Preview key={u.floor} layout={layout} floor={u.floor} walk={view === "Walk"} hide={u.hideFurniture} toggle={toggleFurniture} />}
       </Suspense> : <>
       <FloorPlanRoot className="plan-wrap" aria-label="Floor plan" value={summary}>
         <Plan layout={layout} />

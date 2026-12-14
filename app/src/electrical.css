@@ -1,0 +1,47 @@
+.wiring {
+  display:grid; grid-template-columns:minmax(0,1fr) 346px; height:100%; background:var(--card);
+}
+.wire-map {
+  display:grid; grid-template-rows:auto minmax(0,1fr) auto; min-height:0;
+  color:#daedf4; background:radial-gradient(ellipse at center,#18394a,#091822 88%);
+}
+.wire-map svg { width:100%; height:100%; touch-action:none; cursor:grab; user-select:none }
+.wire-map svg:active { cursor:grabbing }
+.wire-pin { cursor:pointer }
+.wire-pin:hover circle { stroke:white; stroke-width:3 }
+.wire-flow { animation:wire-flow .7s linear infinite }
+@keyframes wire-flow { to { stroke-dashoffset:-26 } }
+.wire-toolbar,.wire-mode { display:flex; gap:6px; flex-wrap:wrap }
+.wire-toolbar { padding:14px 14px 0; justify-content:center }
+.wire-toolbar button { color:#e7f4fa; border:1px solid #3b5666; background:#162e3a; font-size:12px; padding:6px 10px }
+.wire-toolbar button:hover { background:#294c62 }
+.wire-caption { font-size:12px; line-height:1.6; padding:4px 16px 14px; text-align:center; color:#bbd4e0 }
+.wire-info { overflow:auto; padding:20px; min-height:0; overscroll-behavior:contain }
+.wire-info h2 { font-size:21px; letter-spacing:-.5px }
+.wire-info h3 { margin:20px 0 8px; font-size:15px }
+.wire-info p,.wire-info small { display:block; color:#565e64; font-size:12px; line-height:1.5; margin:4px 0 12px }
+.wire-mode button { flex:1 }
+.wire-info button[aria-pressed=true] { background:#224b43; color:white }
+.wire-groups { display:grid; grid-template-columns:1fr 1fr; gap:5px }
+.wire-groups button { justify-content:flex-start; font-size:12px }
+.wire-groups span { width:10px; height:10px; border-radius:50%; box-shadow:inset 0 0 0 1px #0002 }
+.wire-info select { width:100%; margin-top:9px; padding:9px; border-radius:8px; font:inherit; border:1px solid var(--line); background:white; color:inherit }
+.wire-detail { background:#edf4ef; padding:12px; border-radius:10px; margin-top:10px }
+.wire-finding { border-top:1px solid var(--line) }
+.wire-finding button { width:100%; text-align:left; justify-content:flex-start; height:auto; white-space:normal; padding:10px 4px; border:none; background:none; box-shadow:none; gap:10px }
+.wire-finding button:hover,.wire-finding button[aria-expanded=true] { background:#fff1e9 }
+.wire-finding b { border-radius:50%; background:#a53d31; color:white; width:22px; line-height:22px; text-align:center; flex:none }
+.wire-finding small { margin:1px 0 0; font-weight:400 }
+.wire-finding p { margin:6px 8px 14px 36px }
+@media(max-width:760px) {
+  .wiring { grid-template-columns:100%; grid-template-rows:54% 46% }
+  .wire-info { padding:12px 16px }
+  .wire-toolbar { padding:5px 2px 0; gap:3px }
+  .wire-toolbar button { padding:4px 6px; font-size:11px }
+  .wire-caption { padding:2px 8px 6px; font-size:11px; line-height:1.25 }
+}
+.wire-toolbar select { color:inherit; font:inherit; background:#162e3a; border:1px solid #3b5666; border-radius:8px; padding:4px }
+.wire-caption strong { color:#fff; font-size:13px }
+@media(max-width:480px) {
+  .wire-toolbar select,.wire-toolbar button { font-size:10px; padding:3px 4px }
+}
