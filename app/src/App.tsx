@@ -128,7 +128,7 @@ export default function App() {
     </header>
     <main className="stage">
       {preview ? <Suspense fallback={<div className="waiting">Preparing your floor…</div>}>
-        {electrical ? <Electrical key={layout.id} layout={layout} /> : <Preview key={u.floor} layout={layout} floor={u.floor} walk={view === "Walk"} hide={u.hideFurniture} toggle={toggleFurniture} />}
+        {electrical ? <Electrical key={layout.id} layout={layout} onEdit={p => { ui.set({ mode: "electrical", floor: p.floor, tool: "select", sel: { type: "point", id: p.id } }); setView("Plan") }} /> : <Preview key={u.floor} layout={layout} floor={u.floor} walk={view === "Walk"} hide={u.hideFurniture} toggle={toggleFurniture} />}
       </Suspense> : <>
       <FloorPlanRoot className="plan-wrap" aria-label="Floor plan" value={summary}>
         <Plan layout={layout} />
