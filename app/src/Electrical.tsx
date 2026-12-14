@@ -95,7 +95,7 @@ function flags(r: Row, plan: boolean) {
 }
 
 export default function Electrical({ layout, onEdit }: { layout: Layout; onEdit?: (p: Point) => void }) {
-  const [plan, setPlan] = useState(false)
+  const [plan, setPlan] = useState(true)
   const [filter, setFilter] = useState<Group | "">("")
   const [room, setRoom] = useState("")
   const [selected, select] = useState("")
