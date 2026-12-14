@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useState } from "react"
+import { useHouseMap, roomName, floors, floorName } from "./useHouseMap"
+import { HouseMap } from "./HouseMap"
 import { Button } from "@ui-sdk/react/button"
 import { toast } from "@ui-sdk/react/toast"
-import { fitText, FLOORS, houseToday, kindName, level, P, type Floor, type Layout, type Point, type Rect } from "./core"
-import "./electrical.css"
+import { houseToday, kindName, P, type Floor, type Layout, type Point } from "./core"
 
 const survey = houseToday()
 const panel = { floor: "b", x: 55, y: 510 } as const
@@ -17,7 +18,6 @@ type Finding = {
   title: string; area: string; pages: string; note: string; fix: Fix; after: string
   pin?: Location; attic?: boolean; h?: number; dx?: number
 }
-type Space = Rect & { name: string; cx: number; cy: number; sqft: number }
 
 // The document's printed numbers are one behind the PDF viewer.
 const findings: Finding[] = [
@@ -62,24 +62,9 @@ function group(p: Point): Group {
   if (/kitchen/i.test(p.name)) return "Kitchen"
   return "Outlets"
 }
-const floorName = (f: Floor) => FLOORS.find(v => v.key === f)!.name
-const floors: Floor[] = ["b", "f1", "f2"]
 const proposed = (p: Point) => p.k === "add" || p.k === "newswitch"
 const isSwitch = (p: Point) => p.k === "switch" || p.k === "newswitch" || p.f === "switch"
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : word.endsWith("h") ? "es" : "s"}`
-const initialAngle = 74
-
-/* The labelled room a spot is in (or nearest to); outdoor devices are "Outside".
- * Joined rooms aren't rectangles, so match against the plan's own rooms first. */
-type Named = Rect & { name: string }
-const gapTo = (r: Rect, x: number, y: number) => Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h))
-const nearest = <T extends Rect>(list: T[], x: number, y: number) =>
-  list.reduce<T | null>((a, r) => !a || gapTo(r, x, y) < gapTo(a, x, y) ? r : a, null)
-function roomName(lv: { rooms: Named[]; spaces: Space[] }, x: number, y: number, out?: boolean) {
-  if (out) return "Outside"
-  const r = nearest(lv.rooms, x, y)
-  return lv.spaces.find(s => r && s.name.split(" + ").includes(r.name))?.name ?? nearest(lv.spaces, x, y)?.name ?? ""
-}
 
 type Row = {
   key: string; floor: Floor; name: string; lights: number; switches: number; outlets: number
@@ -100,29 +85,11 @@ export default function Electrical({ layout, onEdit }: { layout: Layout; onEdit?
   const [room, setRoom] = useState("")
   const [selected, select] = useState("")
   const [issue, inspect] = useState<number | null>(null)
-  const [focus, focusFloor] = useState<Floor | "">("")
-  const [spread, explode] = useState(true)
-  const [angle, rotate] = useState(initialAngle)
-  const [moving, animate] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches)
-  const [box, setBox] = useState({ w: 800, h: 600 })
-  const svg = useRef<SVGSVGElement>(null)
-  const drag = useRef<{ x: number; angle: number } | null>(null)
-  useEffect(() => {
-    const el = svg.current
-    if (!el) return
-    const ro = new ResizeObserver(([e]) => setBox({ w: e.contentRect.width || 1, h: e.contentRect.height || 1 }))
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
 
   const source = plan ? layout : survey
   const service = plan ? SERVICE.proposed : SERVICE.existing
-  const levels = useMemo(() => floors.map(f => {
-    const L = level(f, source.walls)
-    const spaces = (P.spaces(L) as (Space & { label: boolean })[]).filter(s => s.label && s.sqft >= 12)
-    return { f, rooms: L.rooms as Named[], walls: P.wallBlocks(L) as Rect[], spaces }
-  }), [source.walls])
-  const lv = (f: Floor) => levels[floors.indexOf(f)]
+  const map = useHouseMap(source.walls)
+  const { focus, zoomTo, levels, lv, moving, k, hit, dot, pinScale, pos, project, base, remote: remotePanel, half } = map
   const all = source.elec.filter(p => plan || !proposed(p))
   const roomKey = (p: Point) => p.floor + ":" + roomName(lv(p.floor), p.x, p.y, p.out)
 
@@ -157,11 +124,6 @@ export default function Electrical({ layout, onEdit }: { layout: Layout; onEdit?
   function reveal(id: string) {
     requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "nearest" }))
   }
-  // Zoomed floors are drawn flat from above, long side along the screen's long side.
-  function zoomTo(f: Floor | "") {
-    focusFloor(f)
-    rotate(f ? (box.w > box.h * 1.1 ? 90 : 0) : initialAngle)
-  }
   function showIssue(i: number) {
     inspect(i)
     reveal("finding-" + i)
@@ -180,7 +142,6 @@ export default function Electrical({ layout, onEdit }: { layout: Layout; onEdit?
     if (focus !== r.floor) zoomTo(r.floor)
     reveal("map")
   }
-  function reset() { zoomTo(""); explode(true); setRoom(""); showGroup("") }
   async function copySummary() {
     const lines = [`Electrical, room by room (${plan ? "proposed layout" : "house today"})`, `Service: ${service.line}`, ""]
     for (const f of floors) {
@@ -203,24 +164,7 @@ export default function Electrical({ layout, onEdit }: { layout: Layout; onEdit?
     }
   }
 
-  // Orthographic cutaway. All floors use the same house coordinates in inches.
-  const pitch = focus ? 1 : .32, lift = focus ? 0 : 1, yaw = angle * Math.PI / 180, gap = focus ? 0 : spread ? 219 : 110
-  const S = Math.sin(yaw), C = Math.cos(yaw)
-  const base = (f: Floor) => floors.indexOf(f) * gap
-  const project = (x: number, z: number, h: number) =>
-    [(z - 320) * S + (x - 90) * C, ((z - 320) * C - (x - 90) * S) * pitch - h * lift]
-  const pos = (p: Location, h: number) => project(p.x, p.y, base(p.floor) + h)
-  const extent = 330 * Math.abs(C) + 105 * Math.abs(S)
-  const margin = extent * pitch + 30
-  const top = 2 * gap + margin + (focus ? 40 : 125)
-  const half = 330 * Math.abs(S) + 105 * Math.abs(C) + (focus ? 20 : 50)
-  const remotePanel = !!focus && focus !== "b"
-  const width = 2 * half + (remotePanel ? 120 : 0)
-  // viewBox units per screen pixel, so dots and labels keep a usable size on any screen
-  const k = Math.max(width / box.w, (top + margin) / box.h)
-  const dot = 6 * k, hit = Math.max(16, 20 * k), pinScale = Math.min(2, Math.max(.8, k * .85))
   const start = remotePanel ? [half + 60, 0] : pos(panel, 54)
-  const polygon = (r: Rect, h: number) => [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]].map(([x, z]) => project(x, z, h))
   const height = (p: Point) => P.ceilingType(p) ? 92 : P.mountHeight(p.h) ?? (p.layer === "light" ? 48 : 18)
 
   // Fan out dots that would land on top of each other.
@@ -249,63 +193,16 @@ export default function Electrical({ layout, onEdit }: { layout: Layout; onEdit?
     return [start, project(x, z, remotePanel ? h : 54), project(x, z, h), project(x, p.y, h), project(p.x, p.y, h), at.get(p.id)!]
       .map(v => v.join(",")).join(" ")
   }
-  const shown = levels.filter(l => !focus || l.f === focus)
   const visibleFindings = findings.map((v, i) => ({ v, i })).filter(({ v }) =>
     v.pin && (!focus || v.pin.floor === focus) && !active && !filter &&
     (!room || (!v.attic && v.pin.floor + ":" + roomName(lv(v.pin.floor), v.pin.x, v.pin.y) === room)))
 
   return <section className="wiring" aria-label="Electrical explorer">
     <div className="wire-map" id="map">
-      <div className="wire-toolbar">
-        <select aria-label="Zoom to floor" value={focus} onChange={e => { zoomTo(e.target.value as Floor | ""); setRoom(""); showGroup("") }}>
-          <option value="">All floors</option>
-          {FLOORS.map(f => <option key={f.key} value={f.key}>{f.name}</option>)}
-        </select>
-        {!focus && <Button aria-pressed={spread} onClick={() => explode(!spread)}>{spread ? "Stack floors" : "Separate floors"}</Button>}
-        <Button aria-pressed={moving} onClick={() => animate(!moving)}>{moving ? "Pause flow" : "Play flow"}</Button>
-        <Button onClick={reset}>Reset view</Button>
-      </div>
-      <svg ref={svg} viewBox={[-half, -top, width, top + margin].join(" ")} tabIndex={0}
-        aria-label="House floors with lights and outlets. Drag sideways or use the arrow keys to rotate."
-        onKeyDown={e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); rotate(angle + (e.key === "ArrowLeft" ? -15 : 15)) } }}
-        onPointerDown={e => { drag.current = { x: e.clientX, angle } }}
-        onPointerMove={e => {
-          const d = drag.current
-          if (!d || !e.buttons) return
-          const dx = e.clientX - d.x
-          if (Math.abs(dx) > 4) { e.currentTarget.setPointerCapture(e.pointerId); rotate(d.angle + dx * .5) }
-        }}
-        onPointerUp={() => { drag.current = null }} onPointerCancel={() => { drag.current = null }}>
-        {shown.map(({ f, rooms, walls }) => <g key={f}>
-          {rooms.map((r, i) => <polygon key={i} points={polygon(r, base(f)).join(" ")} fill="#204456" fillOpacity=".56" stroke="#578295" strokeWidth={focus ? k : 1} />)}
-          {walls.map((r, i) => {
-            const low = polygon(r, base(f))
-            if (focus) return <polygon key={i} points={low.join(" ")} fill="#92baca" fillOpacity=".75" />
-            const high = polygon(r, base(f) + 96)
-            return <g key={i} stroke="#92baca" strokeWidth=".85" fill="#72b5d1" fillOpacity=".055">
-              <polygon points={high.join(" ")} />
-              {[0, 1].map(j => <polygon key={j} points={[low[j], low[j + 1], high[j + 1], high[j]].join(" ")} strokeOpacity=".45" />)}
-            </g>
-          })}
-          {!focus && <text x={-half + 14} y={-base(f) - 139} fill="#c4dee9" fontSize={Math.max(21, 13 * k)} fontWeight="600">{floorName(f)}</text>}
-        </g>)}
-        {points.map(p => <polyline key={p.id} points={route(p)} fill="none" stroke={colors[group(p)]} strokeWidth={(active === p ? 3 : 1.6) * Math.max(1, k * .8)}
+      <HouseMap map={map} room={room} clear={() => { setRoom(""); showGroup("") }}
+        paths={points.map(p => <polyline key={p.id} points={route(p)} fill="none" stroke={colors[group(p)]} strokeWidth={(active === p ? 3 : 1.6) * Math.max(1, k * .8)}
           strokeDasharray="7 6" opacity={active ? active === p ? 1 : .015 : filter || room ? .85 : .31}
-          className={moving && (!active || active === p) ? "wire-flow" : undefined} />)}
-        {shown.map(({ f, spaces }) => <g key={f}>
-          {spaces.map(s => {
-            const [x, y] = project(s.cx, s.cy, base(f))
-            const on = room === f + ":" + s.name
-            // shrink a name to its room's on-screen width, then shorten it if it still won't fit
-            const roomWidth = (Math.abs(s.w * C) + Math.abs(s.h * S)) * .9
-            const want = (focus ? 13 : 9.5) * Math.max(1, k)
-            const size = Math.max(want * .65, Math.min(want, roomWidth / (s.name.length * .56)))
-            const name = fitText(s.name, roomWidth, size)
-            return name && <text key={s.name + s.x + s.y} x={x} y={y} className="wire-room" textAnchor="middle" dominantBaseline="middle"
-              fontSize={size} fill={on ? "#fff" : "#a9cddc"} fontWeight={on ? 700 : 500}
-              opacity={room && !on ? .45 : 1}><title>{s.name}</title>{name}</text>
-          })}
-        </g>)}
+          className={moving && (!active || active === p) ? "wire-flow" : undefined} />)}>
         {points.map(p => {
           const on = active === p, c = colors[group(p)]
           return <g key={p.id} transform={`translate(${at.get(p.id)})`} className="wire-pin"
@@ -332,7 +229,7 @@ export default function Electrical({ layout, onEdit }: { layout: Layout; onEdit?
             {v.attic && <text x="21" y="5" fontSize="18" fill="#ffbaa5">Attic</text>}
           </g>
         })}
-      </svg>
+      </HouseMap>
       <div className="wire-caption" aria-live="polite">
         {active ? <div className="wire-card">
           <strong>{active.name}</strong>

@@ -78,3 +78,4 @@
   .wire-legend { font-size:10.5px; gap:2px 10px }
   .wire-card { max-height:30vh; padding:10px 12px }
 }
+.wire-info .pipe-jump { width:100%; margin-top:10px; background:#fff2e8; color:#853e2c; border-color:#f4ded2 }

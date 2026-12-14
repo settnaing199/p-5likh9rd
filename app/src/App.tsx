@@ -13,6 +13,7 @@ import { FileMenu, FilesPage } from "./Files"
 import { copyLink, currentLayout, edit, history, transact, ui, useLayouts, useUI } from "./store"
 import { onPeople, rename, roomLink, startFrom, useSession } from "./sync"
 
+const Plumbing = lazy(() => import("./Plumbing"))
 const Electrical = lazy(() => import("./Electrical"))
 const Preview = lazy(() => import("./Preview"))
 const MODES: { value: Mode; label: string }[] = [
@@ -56,7 +57,7 @@ export default function App() {
   useEffect(() => onPeople(n => toast(`${n} joined`), () => {}), [])
   useEffect(() => { if (s.note) toast(s.note) }, [s.note])
   const [view, setView] = useState("Plan")
-  const electrical = view === "Electrical"
+  const systemsView = view === "Electrical" || view === "Plumbing"
   const preview = view !== "Plan"
   if (u.page === "files" && preview) setView("Plan")
   useKeys(preview ? undefined : layout?.id)
@@ -102,7 +103,7 @@ export default function App() {
         <TitleInput id={layout.id} name={layout.name} />
         <FileMenu file={layout} inEditor onRename={() => setRenaming(layout.id)} />
       </div>
-      {!electrical && <>
+      {!systemsView && <>
       <select className="compact-floor" aria-label="Floor" value={u.floor} onChange={e => ui.set({ floor: e.target.value as Floor, sel: null })}>
         {FLOORS.map(f => <option key={f.key} value={f.key}>{f.name}</option>)}
       </select>
@@ -113,7 +114,7 @@ export default function App() {
       </>}
       <SegmentedControl aria-label="View" className="seg views" value={view} onValueChange={v => v && setView(v)}>
         <SegmentedControlIndicator />
-        {["Plan", "3D", "Walk", "Electrical"].map(v => <SegmentedControlItem key={v} value={v}>{v}</SegmentedControlItem>)}
+        {["Plan", "3D", "Walk", "Electrical", "Plumbing"].map(v => <SegmentedControlItem key={v} value={v}>{v}</SegmentedControlItem>)}
       </SegmentedControl>
       {!preview && <SegmentedControl aria-label="Edit" className="seg" value={u.mode} onValueChange={v => v && ui.set({ mode: v as Mode, sel: null, tool: "select" })}>
         <SegmentedControlIndicator />
@@ -128,7 +129,13 @@ export default function App() {
     </header>
     <main className="stage">
       {preview ? <Suspense fallback={<div className="waiting">Preparing your floor…</div>}>
-        {electrical ? <Electrical key={layout.id} layout={layout} onEdit={p => { ui.set({ mode: "electrical", floor: p.floor, tool: "select", sel: { type: "point", id: p.id } }); setView("Plan") }} /> : <Preview key={u.floor} layout={layout} floor={u.floor} walk={view === "Walk"} hide={u.hideFurniture} toggle={toggleFurniture} />}
+        {view === "Plumbing" ? <Plumbing key={layout.id} layout={layout} onEdit={item => {
+          ui.set({ mode: "furniture", floor: item.floor, tool: "select", sel: { type: "item", id: item.id } })
+          setView("Plan")
+        }} /> : view === "Electrical" ? <Electrical key={layout.id} layout={layout} onEdit={p => {
+          ui.set({ mode: "electrical", floor: p.floor, tool: "select", sel: { type: "point", id: p.id } })
+          setView("Plan")
+        }} /> : <Preview key={u.floor} layout={layout} floor={u.floor} walk={view === "Walk"} hide={u.hideFurniture} toggle={toggleFurniture} />}
       </Suspense> : <>
       <FloorPlanRoot className="plan-wrap" aria-label="Floor plan" value={summary}>
         <Plan layout={layout} />
