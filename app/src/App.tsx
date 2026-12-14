@@ -11,7 +11,7 @@ import { Panel } from "./Panel"
 import { Plan } from "./Plan"
 import { FileMenu, FilesPage } from "./Files"
 import { copyLink, currentLayout, edit, history, transact, ui, useLayouts, useUI } from "./store"
-import { openPlumbing, onPeople, rename, roomLink, startFrom, useSession } from "./sync"
+import { onPeople, rename, roomLink, startFrom, useSession } from "./sync"
 
 const Plumbing = lazy(() => import("./Plumbing"))
 const Electrical = lazy(() => import("./Electrical"))
@@ -56,10 +56,10 @@ export default function App() {
   }, [])
   useEffect(() => onPeople(n => toast(`${n} joined`), () => {}), [])
   useEffect(() => { if (s.note) toast(s.note) }, [s.note])
-  const [view, setView] = useState(openPlumbing ? "Plumbing" : "Plan")
+  const [view, setView] = useState("Plan")
   const systemsView = view === "Electrical" || view === "Plumbing"
   const preview = view !== "Plan"
-  if (s.status === "ready" && u.page === "files" && preview) setView("Plan")
+  if (u.page === "files" && preview) setView("Plan")
   useKeys(preview ? undefined : layout?.id)
 
   if (s.status !== "ready" || !layout) return <Waiting waiting={s.status === "waiting"} />

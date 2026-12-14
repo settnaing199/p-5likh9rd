@@ -43,41 +43,27 @@ export default function Plumbing({ layout, onEdit }: { layout: Layout; onEdit: (
   function origin(pipe: Pipe) {
     if (remote) return [half + 58, (pipes.indexOf(pipe) - 1) * 82]
     if (pipe === "Hot" && heater) return pos(heater, 48)
-    return pipe === "Waste" ? project(130, 215, -14) : project(28, 380, 34)
+    return pipe === "Waste" ? project(130, 215, -10) : project(28, 380, 34)
   }
   const end = (f: Fixture) => pos(f, f.heater ? 48 : 30)
-  // Give each system its own riser and floor branch. Draw shared runs once
-  // so that highlights and flow stay continuous through the junctions.
-  const routes = pipes.map((pipe, lane) => {
-    if ((filter && filter !== pipe) || (pipe === "Hot" && !heater)) return null
-    const waste = pipe === "Waste"
-    const x = 63 + lane * 17, y = 146 + lane * 25
-    const h = (f: Fixture) => base(f.floor) + (waste ? -5 : 6 + lane * 15)
-    const fixtures = visible.filter(f => f.pipes.includes(pipe) && (!active || active === f ||
-      (active.heater && pipe === "Hot") || (f.heater && active.pipes.includes("Hot"))))
-    const branches = fixtures.filter(f => !f.heater)
-    const diameter = Math.max(waste ? 8 : 6, k * (waste ? 5.6 : 4.2))
-    const tube = (key: string, points: number[][]) => <Tube key={key} points={waste ? points.reverse() : points}
-      color={systems[pipe]} width={diameter} moving={moving} />
-    const outlet = waste ? -12 : 52
-    const upper = branches.filter(f => h(f) > outlet)
-    const lower = branches.filter(f => h(f) <= outlet)
-    const junction = project(x, y, outlet)
-    return <g key={pipe} aria-label={pipe + " pipes"}>
-      {heater && fixtures.includes(heater) && tube("feed", [origin("Cold"), project(28, heater.y, 34), end(heater)])}
-      {branches.length > 0 && tube("service", [origin(pipe), junction])}
-      {upper.length > 0 && tube("up", [junction, project(x, y, Math.max(...upper.map(h)))])}
-      {lower.length > 0 && tube("down", [junction, project(x, y, Math.min(...lower.map(h)))])}
-      {branches.map(f => {
-        const z = f.y + (lane - 1) * 5
-        return tube(f.id, [project(x, y, h(f)), project(x, z, h(f)), project(f.x, z, h(f)), end(f)])
-      })}
-      {!focus && branches.length > 0 && [outlet, ...new Set(branches.map(h))].map(height => {
-        const [cx, cy] = project(x, y, height)
-        return <circle key={height} cx={cx} cy={cy} r={diameter*.62} fill={systems[pipe]} stroke="#1c3541" strokeWidth={diameter*.15}/>
-      })}
-    </g>
-  })
+  function route(f: Fixture, pipe: Pipe) {
+    if (f.heater) return [origin("Cold"), end(f)].join(" ")
+    const lane = pipes.indexOf(pipe)
+    const x = 70 + lane * 12, y = 168 + lane * 12
+    const h = base(f.floor) + (pipe === "Waste" ? -6 : 10 + lane * 7)
+    const path = [origin(pipe), project(x, y, pipe === "Waste" ? 0 : 40),
+      project(x, y, h), project(x, f.y, h), project(f.x, f.y, h), end(f)]
+    if (pipe === "Waste") path.reverse()
+    return path.join(" ")
+  }
+  const routes = visible.flatMap(f => f.pipes.filter(pipe => (!filter || filter === pipe)).map(pipe => {
+    if (!heater && pipe === "Hot") return null
+    const lit = !active || active === f || (active.heater && pipe === "Hot") ||
+      (f.heater && active.pipes.includes("Hot") && !filter)
+    return <polyline key={f.id + pipe} points={route(f, pipe)} fill="none" stroke={systems[pipe]} strokeLinejoin="round"
+      opacity={lit ? active || filter ? 1 : .74 : .06} strokeWidth={(active || filter ? 3 : 2) * k}
+      strokeDasharray="8 5" className={lit && moving ? "wire-flow" : undefined} />
+  }))
   return <section className="wiring" aria-label="Plumbing explorer">
     <div className="wire-map">
       <HouseMap map={map} clear={clear} paths={routes}>
@@ -124,7 +110,7 @@ export default function Plumbing({ layout, onEdit }: { layout: Layout; onEdit: (
           <div className="wire-legend">{pipes.map(p => <span key={p} style={{color:systems[p]}}>● {p}</span>)}</div>
           <strong>Drag to rotate · Select a fixture to trace its pipes</strong>
         </>}
-        <small>Illustrative routes and pipe sizes. Verify locations, slopes and vents on site.</small>
+        <small>Estimated routes and service positions. Verify connections, slopes and vents on site.</small>
       </div>
     </div>
     <aside className="wire-info">
@@ -162,31 +148,4 @@ export default function Plumbing({ layout, onEdit }: { layout: Layout; onEdit: (
       </div>)}
     </aside>
   </section>
-}
-
-// Round the bends in screen space, including when a floor is viewed from above.
-function Tube({ points, width, color, moving }: {
-  points: number[][]; width: number; color: string; moving: boolean
-}) {
-  const distance = (a: number[], b: number[]) => Math.hypot(a[0]-b[0], a[1]-b[1])
-  const line = points.filter((p,i) => !i || distance(p, points[i-1]) > .1)
-  if (line.length < 2) return null
-  let d = "M" + line[0]
-  for (let i=1; i<line.length-1; i++) {
-    const a = line[i-1], b = line[i], c = line[i+1]
-    const radius = Math.min(width * 1.6, distance(a,b)/2, distance(b,c)/2)
-    const toward = (p: number[]) => b.map((v,j) => v + (p[j]-v)*radius/distance(b,p))
-    d += " L" + toward(a) + " Q" + b + " " + toward(c)
-  }
-  d += " L" + line[line.length-1]
-  return <g fill="none" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none">
-    <path d={d} stroke="#081c28" strokeWidth={width*1.34}/>
-    <path d={d} stroke={color} strokeWidth={width}/>
-    <path d={d} stroke="#062333" strokeOpacity=".38" strokeWidth={width*.33}
-      transform={`translate(${width*.13} ${width*.22})`}/>
-    <path d={d} stroke="#fff" strokeOpacity=".52" strokeWidth={width*.19}
-      transform={`translate(${-width*.15} ${-width*.24})`}/>
-    {moving && <path d={d} stroke="white" strokeOpacity=".9" strokeWidth={width*.33}
-      strokeDasharray="2 24" className="wire-flow"/>}
-  </g>
 }
