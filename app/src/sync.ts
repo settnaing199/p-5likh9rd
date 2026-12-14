@@ -143,6 +143,8 @@ function connect(roomId: string) {
 let joined: ((name: string) => void) | null = null, left: ((name: string) => void) | null = null
 export function onPeople(j: (name: string) => void, l: (name: string) => void) { joined = j; left = l }
 
+export const openPlumbing = new URLSearchParams(location.search).get("view") === "plumbing"
+
 /** Open the room named in the address (or this browser's last one, or a new one). */
 export async function start() {
   const hash = new URLSearchParams(location.hash.slice(1))
@@ -188,6 +190,7 @@ export async function start() {
   const file = hash.get("file")
   if (file && layouts().some(l => l.id === file)) ui.set({ layoutId: file, page: "file" })
   if (!layouts().some(l => l.id === ui.get().layoutId)) ui.set({ layoutId: layouts()[0].id })
+  if (openPlumbing) ui.set({ page: "file" })
   shown = here()
   window.history.replaceState(null, "", shown)
   setSession({ status: "ready" })
