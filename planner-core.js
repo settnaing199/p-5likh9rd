@@ -363,12 +363,14 @@
     ]],
     ["Living", [
       ["Sofa", "sofa", 84, 36], ["Loveseat", "sofa", 60, 36], ["Armchair", "sofa", 32, 34],
-      ["Coffee table", "table", 48, 24], ["TV console", "box", 60, 16],
+      ["Coffee table", "table", 48, 24], ["TV console", "tv", 60, 16],
       ["Bookshelf", "box", 32, 12], ["Rug 8×5", "rug", 96, 60], ["Rug 10×8", "rug", 120, 96],
     ]],
     ["Dining", [
       ["Table, 4 seat", "table", 48, 30], ["Table, 6 seat", "table", 72, 36],
       ["Round table 42\"", "round", 42, 42], ["Dining chair", "chair", 18, 20],
+      ["Side chair", "sidechair", 18, 18], ["Coffee counter", "coffee", 42, 16],
+      ["Shoe bench", "shoebench", 48, 16], ["Boot tray", "tray", 28, 15],
     ]],
     ["Kitchen", [
       ["Fridge 36\"", "fridge", 36, 30], ["Fridge 30\"", "fridge", 30, 30],
@@ -432,7 +434,7 @@
 
   // kinds that can stand in for each other in the "Change to" list
   const FAMILY = { drawers: "cabinet", tub: "bath", freetub: "bath", shower: "bath", neo: "bath", walkin: "bath",
-    sofa: "seat", chair: "seat", table: "table", round: "table", desk: "table" };
+    sofa: "seat", chair: "seat", sidechair: "seat", table: "table", round: "table", desk: "table" };
   const family = kind => FAMILY[kind] || kind;
   function alternatives(kind) {
     return CATALOG.flatMap(([, list]) => list).filter(e => family(e[1]) === family(kind));
@@ -453,10 +455,14 @@
   }
 
   // typical heights (inches) so a window only counts when the item reaches its sill
-  const HEIGHT = { bed: 25, sofa: 34, chair: 34, table: 30, round: 30, desk: 30, box: 30, rug: 0,
+  const HEIGHT = { tv: 22, sidechair: 33, coffee: 36, shoebench: 18, tray: 1, bed: 25, sofa: 34, chair: 34, table: 30, round: 30, desk: 30, box: 30, rug: 0,
     toilet: 30, sink: 34, tub: 20, freetub: 24, shower: 80, neo: 80, walkin: 80, fridge: 70,
     range: 36, ledge: 36, dishwasher: 36, microwave: 36, drawers: 36, stool: 25, cabinet: 36, washer: 38, radiator: 26, stairs: 96 };
+  // Older plan exports stored TV stands as plain boxes.
+  const isTV = it => it.kind === "tv" || (it.kind === "box" && /^tv (console|stand)$/i.test(it.name));
+  const screenWidth = it => Math.min(48, it.w * .9);
   const height = it => it.ht != null ? it.ht
+    : isTV(it) ? 22
     : it.kind === "sink" && /^Sink base/i.test(it.name) ? 36
     : /wardrobe|bookshelf|pantry/i.test(it.name) ? 84 : HEIGHT[it.kind] ?? 30;
 
@@ -471,7 +477,7 @@
       const f = footprint(it), room = effectiveRoom(level, level.key, level.removed, f);
       if (!room || !within(f, room, 0.5)) add(it.id, "sticks out of the room or the house");
       if (it.kind === "radiator") continue;
-      const ht = height(it), near = { x: f.x - 1, y: f.y - 1, w: f.w + 2, h: f.h + 2 };
+      const ht = height(it) + (isTV(it) ? 3 + screenWidth(it) * 9 / 16 : 0), near = { x: f.x - 1, y: f.y - 1, w: f.w + 2, h: f.h + 2 };
       if (level.windows.some(w => ht > w.sill && overlaps(near, w))) add(it.id, `blocks a window (${ht}″ tall)`);
     }
     return out;
@@ -551,7 +557,7 @@
   // appliances stand in front of their own outlet; radiators are fixed, not placed
   // things that use the outlet behind them (or sit on pipes, not wiring), so it isn't "hidden"
   const PLUGGED = new Set(["fridge", "range", "dishwasher", "microwave", "washer", "radiator", "stairs"]);
-  const plugsIn = it => PLUGGED.has(it.kind) || /\b(tv|nightstand|desk|lamp)\b/i.test(it.name);
+  const plugsIn = it => isTV(it) || PLUGGED.has(it.kind) || /\b(tv|nightstand|desk|lamp)\b/i.test(it.name);
   /* Outlets a placed item stands in front of and is taller than. */
   function elecProblems(pts, items) {
     const out = new Map();
@@ -591,6 +597,6 @@
     fmtLen, parseLen, footprint, rotateItem, overlaps, contains, gaps, sideGap, snapRect,
     roomAt, collisions, LEVELS, CATALOG, currentItems, alternatives, swapItem, walls, effectiveRoom, splitRooms, floorFinish, buildLevel, wallBlocks, spaces, doorIn, gid,
     isRemoved, problems, height, idRect, within,
-    ceilingFixtures, ceilingType, LIGHT_TYPES, OUTLET_TYPES, STATUS, ELEC_CATALOG, newPoint, electricalToday, mountHeight, elecProblems, darkRooms,
+    isTV, screenWidth, ceilingFixtures, ceilingType, LIGHT_TYPES, OUTLET_TYPES, STATUS, ELEC_CATALOG, newPoint, electricalToday, mountHeight, elecProblems, darkRooms,
   };
 });

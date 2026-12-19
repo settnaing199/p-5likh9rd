@@ -354,3 +354,14 @@ test("a second partition inherits only the side it divides", () => {
   assert.equal(at(25,80),"sage");
   assert.equal(at(80,30),"tile");
 });
+
+test("TV screens fit their stands and count toward window obstruction in saved and new plans", () => {
+  const floor = P.buildLevel("f1");
+  const stand = { id: "v", name: "TV console", kind: "box", x: 163, y: 390, w: 60, d: 16, rot: 90, ht: 22 };
+  for (const it of [stand, { ...stand, kind: "tv", name: "Media" }]) {
+    assert.equal(P.screenWidth(it), 48);
+    assert.match(P.problems(floor, [it]).get("v")[0], /blocks a window/);
+  }
+  assert.equal(P.problems(floor, [{ ...stand, name: "Sideboard" }]).size, 0);
+  assert.equal(P.screenWidth({ w: 40 }), 36);
+});

@@ -170,7 +170,10 @@ function ItemPanel({ it, layout }: { it: Item; layout: Layout }) {
         <LenInput label="Width" value={it.w} onCommit={w => w > 0 && set({ ...it, w })} />
         <LenInput label="Depth" value={it.d} onCommit={d => d > 0 && set({ ...it, d })} />
       </div>
-      {!it.soft && <LenInput label={it.ht == null ? "Height (estimated)" : "Height"} value={P.height(it)} onCommit={ht => ht > 0 && ht <= 1200 && set({ ...it, ht })} />}
+      {!it.soft && <LenInput label={P.isTV(it) ? "Stand height" : it.ht == null ? "Height (estimated)" : "Height"} value={P.height(it)} onCommit={ht => ht > 0 && ht <= 1200 && set({ ...it, ht })} />}
+      {["sofa","chair","sidechair","rug","table","desk","coffee","shoebench","tray","round","box","tv","sink"].includes(it.kind) && room?.name !== "Kitchen" &&
+        <label>3D color <input type="color" value={it.color ?? "#bc885d"} onChange={e=>set({...it,color:e.target.value})} /></label>}
+      {P.isTV(it) && <p className="hint">Includes a {Math.round(P.screenWidth(it)*Math.hypot(16,9)/16)}″ TV and soundbar.</p>}
       <p className="hint">Catalog sizes are estimates. {it.kind === "bed" ? "Use the outside of the frame, including the headboard." : "Check the full outside dimensions before buying."}</p>
       {alts.length > 0 && <Choice label="Change to" value={"" as string}
         items={[{ value: "", label: "Same kind, other sizes…" }, ...alts.map(e => ({ value: e[0], label: `${e[0]} · ${P.fmtLen(e[2])} × ${P.fmtLen(e[3])}` }))]}

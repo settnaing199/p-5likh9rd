@@ -22,7 +22,7 @@ export const isFloor = (f: unknown): f is Floor => f === "b" || f === "f1" || f 
 export type Item = {
   id: string; name: string; kind: string; floor: Floor
   x: number; y: number; w: number; d: number; rot: number
-  soft?: boolean; locked?: boolean; ht?: number
+  color?: string; soft?: boolean; locked?: boolean; ht?: number
 }
 /** A light, switch or outlet. x, y = its centre. */
 export type Point = {
@@ -116,6 +116,7 @@ export function cleanItem(v: any): Item | null {
     id: str(v.id, 60) || newId(), name: str(v.name, 200).trim() || "Untitled", kind: str(v.kind, 30) || "box",
     floor: v.floor, x, y, w, d, rot: [0, 90, 180, 270].includes(v.rot) ? v.rot : 0,
   }
+  if (typeof v.color === "string" && /^#[0-9a-f]{6}$/i.test(v.color)) it.color = v.color
   if (v.soft) it.soft = true
   if (v.locked) it.locked = true
   if (num(v.ht) != null) it.ht = v.ht

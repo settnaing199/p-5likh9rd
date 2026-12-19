@@ -92,12 +92,34 @@ function kitchenUnit(group:T.Group, item:Item, backed:boolean, uppers:boolean) {
   part(ivory,0,94,back+depth/2,w,1.8,depth+.8)
 }
 
+function mediaConsole(group:T.Group,item:Item) {
+  const {w,d}=item, h=P.height(item), face=item.color ?? oak
+  const screen=P.screenWidth(item), tall=screen*9/16, z=-d*.14
+  const black="#17191b"
+  box(group,walnut,0,0,0,w*.94,h*.15,d*.8)
+  box(group,walnut,0,h*.15,0,w,h*.85,d,.18)
+  for(const side of [-1,0,1]) {
+    box(group,face,side*w/3,h*.17,d*.48,w*.325,h*.77,d*.06,.1)
+    box(group,metal,side*w/3,h*.8,d*.52,w*.1,.28,.35)
+  }
+  for(const side of [-1,1]) {
+    box(group,black,side*screen*.34,h,z,1,.3,d*.58)
+    box(group,black,side*screen*.34,h,z,.8,3,.8)
+  }
+  box(group,black,0,h+3,z,screen,tall,1.45,.24)
+  const panel=box(group,"#202b37",0,h+3.38,z+.74,screen*.984,tall*.972,.08)
+  panel.material.roughness=.23
+  panel.castShadow=false
+  box(group,"#26282a",0,h,d*.34,screen*.72,2.1,d*.2,.35)
+}
+
 // Normalized parts stay inside the item's actual width, height and depth.
 function furnish(scene: T.Scene, item: Item, kitchen:boolean, walls:Rect[], uppers:boolean) {
   const f = P.footprint(item), group = new T.Group()
   group.position.set(f.x + f.w/2, .05, f.y + f.h/2)
   group.rotation.y = -item.rot * Math.PI / 180
   scene.add(group)
+  if(P.isTV(item)) return mediaConsole(group,item)
   if(kitchen && ["fridge","range","dishwasher","microwave","drawers","cabinet","sink"].includes(item.kind)
     && item.w>=6 && item.d>=8 && P.height(item)>=20 && (P.height(item)<=40 || item.kind==="fridge")) {
     const edge = item.rot===0 ? f.y : item.rot===180 ? f.y+f.h : item.rot===270 ? f.x : f.x+f.w
@@ -113,10 +135,39 @@ function furnish(scene: T.Scene, item: Item, kitchen:boolean, walls:Rect[], uppe
   const slab = (color: string, y: number, h: number, r = 0) => part(color, 0, y, 0, 1, h, 1, r)
   const sides = [-1, 1]
   switch (item.kind) {
+    case "coffee": {
+      slab(item.color ?? oak,0,.96)
+      slab(linen,.96,.04)
+      for(const side of sides) {
+        part(walnut,side*.245,.07,.5,.48,.84,.012)
+        part(item.color ?? oak,side*.245,.08,.51,.47,.82,.015)
+        part("#be9355",side*.05,.64,.53,.02,.13,.04)
+      }
+      part(metal,-.24,1,-.04,.34,.41,.76,.03)
+      part("#bcb8ae",-.24,1.24,.36,.33,.13,.08,.01)
+      part(linen,-.24,1.02,.37,.09,.11,.2,.02)
+      for(const x of [.13,.3]) part(linen,x,1,-.1,.1,.16,.28,.03)
+      break
+    }
+    case "shoebench":
+      for(const x of [-.48,0,.48]) part(oak,x,0,0,.04,.85,1)
+      for(const y of [.04,.43,.81]) slab(oak,y,.05)
+      slab(item.color ?? sage,.86,.14,.045)
+      break
+    case "tray":
+      slab(item.color ?? metal,0,.6)
+      for(const x of sides) part(metal,x*.48,.6,0,.04,.4,1)
+      break
+    case "sidechair":
+      for(const x of sides) for(const z of sides) part(walnut,x*.41,0,z*.39,.075,.5,.075)
+      slab(item.color ?? linen,.47,.1,.045)
+      for(const x of sides) part(walnut,x*.41,.52,-.39,.065,.46,.065)
+      part(item.color ?? linen,0,.68,-.4,.96,.32,.13,.06)
+      break
     case "rug":
-      slab("#a7694b", 0, .5)
+      slab(item.color ?? "#a7694b", 0, .5)
       part("#ecd3ae", 0, .5, 0, .95, .25, .93)
-      part("#c78c68", 0, .75, 0, .92, .25, .89)
+      part(item.color ?? "#c78c68", 0, .75, 0, .92, .25, .89)
       break
     case "bed":
       slab(walnut, 0, .32)
@@ -127,7 +178,7 @@ function furnish(scene: T.Scene, item: Item, kitchen:boolean, walls:Rect[], uppe
       break
     case "sofa":
     case "chair": {
-      const fabric = item.kind === "chair" ? "#bb774f" : sage
+      const fabric = item.color ?? (item.kind === "chair" ? "#bb774f" : sage)
       for (const x of sides) for (const z of sides) part(walnut,x*.43,0,z*.39,.055,.11,.075)
       slab(walnut, .06, .18, .03)
       part(fabric, 0, .23, -.4, 1, .77, .2, .06)
@@ -142,11 +193,11 @@ function furnish(scene: T.Scene, item: Item, kitchen:boolean, walls:Rect[], uppe
     }
     case "table":
     case "desk":
-      slab(oak, .91, .09, .02)
+      slab(item.color ?? oak, .91, .09, .02)
       for (const x of sides) for (const z of sides) part(walnut, x*.42, 0, z*.39, .055, .91, .08)
       break
     case "round": {
-      const drum = new T.Mesh(new T.CylinderGeometry(.5,.5,1,48), new T.MeshStandardMaterial({color: oak}))
+      const drum = new T.Mesh(new T.CylinderGeometry(.5,.5,1,48), new T.MeshStandardMaterial({color: item.color ?? oak}))
       drum.castShadow = true
       group.add(drum)
       if (/table/i.test(item.name)) {
@@ -226,9 +277,13 @@ function furnish(scene: T.Scene, item: Item, kitchen:boolean, walls:Rect[], uppe
       break
     }
     default:
-      slab(oak,0,.94,.015)
+      slab(item.color ?? oak,0,.94,.015)
       slab(item.kind === "box" ? walnut : linen,.94,.06)
-      if (item.kind === "sink") part("#aac5c4",0,.999,0,.65,.001,.6)
+      if (item.kind === "sink") {
+        part("#aac5c4",0,1,0,.65,.01,.6)
+        part(metal,0,1,-.4,.05,.18,.05)
+        part(metal,0,1.15,-.3,.05,.03,.24)
+      }
       for (const s of sides) part(walnut,s*.05,.72,.49,.025,.16,.02)
   }
 }

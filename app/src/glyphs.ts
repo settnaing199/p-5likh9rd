@@ -18,6 +18,10 @@ export function glyph(kind: string, w: number, d: number): string {
       const a = Math.min(7, w * .15), bk = Math.min(9, d * .26);
       return base + R(X, Y, w, bk, 1) + R(X, Y, a, d, 1) + R(X + w - a, Y, a, d, 1);
     }
+    case "tv": return base + R(-w*.4,-d*.18,w*.8,d*.1) + R(-w*.3,d*.24,w*.6,d*.14)
+    case "coffee": return base + R(X+2,Y+1,w*.34,d*.72,1) + C(w*.22,0,2)
+    case "shoebench": return base + L(X,Y+d*.75,-X,Y+d*.75)
+    case "sidechair":
     case "chair": return base + R(X, Y, w, Math.min(4, d * .2));
     case "toilet": {
       const t = Math.min(9, d * .32);
