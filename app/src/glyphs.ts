@@ -43,7 +43,11 @@ export function glyph(kind: string, w: number, d: number): string {
       return base + C(-rx, -ry, r) + C(rx, -ry, r) + C(-rx, ry, r) + C(rx, ry, r);
     }
     case "washer": return base + C(0, 2, Math.min(w, d) * .32);
+    case "stool":
     case "round": return E(0, 0, w / 2, d / 2).replace("<ellipse", '<ellipse class="base"');
+    case "dishwasher": return base + L(X, -Y-4, -X, -Y-4) + C(X+4, -Y-2, 1)
+    case "microwave": return base + R(X+2, -Y-6, w-4, 4, 1)
+    case "drawers":
     case "cabinet": return base + L(X, Y + d - 2, X + w, Y + d - 2);
     case "desk": return base + R(-w * .18, Y + d * .62, w * .36, d * .3, 2);
     case "radiator": {

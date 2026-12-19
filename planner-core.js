@@ -372,7 +372,11 @@
     ]],
     ["Kitchen", [
       ["Fridge 36\"", "fridge", 36, 30], ["Fridge 30\"", "fridge", 30, 30],
-      ["Range 30\"", "range", 30, 26], ["Dishwasher", "box", 24, 24],
+      ["Range 30\"", "range", 30, 26], ["Dishwasher", "dishwasher", 24, 24],
+      ['Integrated fridge 30"', "fridge", 30, 24], ['Microwave base 24"', "microwave", 24, 24],
+      ['Prep drawers 36"', "drawers", 36, 24], ['Tray pullout 12"', "cabinet", 12, 24],
+      ['Waste pullout 18"', "cabinet", 18, 24], ['Sink base 30"', "sink", 30, 24],
+      ["Breakfast ledge", "ledge", 78, 15], ["Counter stool", "stool", 16, 16],
       ["Sink base 36\"", "sink", 36, 24], ["Base cabinet 24\"", "cabinet", 24, 24],
       ["Base cabinet 36\"", "cabinet", 36, 24], ["Pantry tall 24\"", "cabinet", 24, 24],
       ["Island", "cabinet", 72, 36],
@@ -427,7 +431,7 @@
   ];
 
   // kinds that can stand in for each other in the "Change to" list
-  const FAMILY = { tub: "bath", freetub: "bath", shower: "bath", neo: "bath", walkin: "bath",
+  const FAMILY = { drawers: "cabinet", tub: "bath", freetub: "bath", shower: "bath", neo: "bath", walkin: "bath",
     sofa: "seat", chair: "seat", table: "table", round: "table", desk: "table" };
   const family = kind => FAMILY[kind] || kind;
   function alternatives(kind) {
@@ -451,7 +455,7 @@
   // typical heights (inches) so a window only counts when the item reaches its sill
   const HEIGHT = { bed: 25, sofa: 34, chair: 34, table: 30, round: 30, desk: 30, box: 30, rug: 0,
     toilet: 30, sink: 34, tub: 20, freetub: 24, shower: 80, neo: 80, walkin: 80, fridge: 70,
-    range: 36, cabinet: 36, washer: 38, radiator: 26, stairs: 96 };
+    range: 36, ledge: 36, dishwasher: 36, microwave: 36, drawers: 36, stool: 25, cabinet: 36, washer: 38, radiator: 26, stairs: 96 };
   const height = it => it.ht != null ? it.ht
     : /wardrobe|bookshelf|pantry/i.test(it.name) ? 84 : HEIGHT[it.kind] ?? 30;
 
@@ -545,7 +549,7 @@
 
   // appliances stand in front of their own outlet; radiators are fixed, not placed
   // things that use the outlet behind them (or sit on pipes, not wiring), so it isn't "hidden"
-  const PLUGGED = new Set(["fridge", "range", "washer", "radiator", "stairs"]);
+  const PLUGGED = new Set(["fridge", "range", "dishwasher", "microwave", "washer", "radiator", "stairs"]);
   const plugsIn = it => PLUGGED.has(it.kind) || /\b(tv|nightstand|desk|lamp)\b/i.test(it.name);
   /* Outlets a placed item stands in front of and is taller than. */
   function elecProblems(pts, items) {

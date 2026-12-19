@@ -104,6 +104,28 @@ function furnish(scene: T.Scene, item: Item) {
       }
       if (item.kind === "fridge") part(metal,0,.69,.495,.97,.012,.01)
       break
+    case "ledge":
+      slab(linen,.96,.04)
+      break
+    case "stool":
+      for (const x of sides) for (const z of sides) part(walnut,x*.33,0,z*.33,.09,.91,.09)
+      slab(oak,.9,.1,.08)
+      break
+    case "dishwasher": case "microwave": case "drawers": {
+      const drawers = item.kind === "drawers"
+      slab(drawers ? oak : metal,0,.96)
+      slab(linen,.96,.04)
+      if (drawers) {
+        for (const y of [.06,.4,.74]) {
+          part(walnut,0,y,.5,.98,.01,.01)
+          part(metal,0,y+.12,.51,.36,.025,.03)
+        }
+      } else {
+        part("#303337",0,item.kind === "microwave" ? .43 : .83,.5,.92,item.kind === "microwave" ? .38 : .1,.01)
+        part(metal,0,.76,.52,.78,.035,.04)
+      }
+      break
+    }
     case "cabinet": {
       const tall = P.height(item)>60
       slab(walnut,0,.96)

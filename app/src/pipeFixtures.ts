@@ -32,7 +32,7 @@ export function fixtures(source: Pick<Layout, "items" | "walls">) {
     } else if (kind === "cabinet" && id === "cur2" && !hasSink) {
       f.name = "Kitchen sink"
       f.note = "Approximate location within the original base cabinets."
-    } else if (kind === "box" && /dishwasher/i.test(name)) {
+    } else if (kind === "dishwasher" || (kind === "box" && /dishwasher/i.test(name))) {
       f.pipes = ["Hot", "Waste"]
       f.note = "Assumes a hot inlet. Check the appliance specification."
     } else if (kind === "washer") {

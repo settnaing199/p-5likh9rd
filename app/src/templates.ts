@@ -38,9 +38,45 @@ const FURNITURE: Place[] = [
   ["Desk", "f2", "Rear Bedroom", 10, 91, 180],
 ]
 
+function kitchen(layout: "oak" | "baking" | "bar"): Data {
+  const d = houseToday()
+  d.items = d.items.filter(it => it.floor !== "f1" || !["Base cabinets", "Pantry tower", "Range", "Fridge"].includes(it.name))
+  const parts: Place[] = []
+  const place = (name: string, x: number, y: number, rot: number) =>
+    parts.push([name, "f1", "Kitchen", x, y, rot])
+
+  // Leave the stair-door end of the cooking wall free.
+  place('Prep drawers 36"', 0, 52, 270)
+  place('Range 30"', 0, 22, 270)
+  place('Tray pullout 12"', 0, 10, 270)
+
+  if (layout === "oak") {
+    place('Integrated fridge 30"', 146, 91, 180)
+    place('Microwave base 24"', 155, 6, 90)
+  } else {
+    place('Fridge 30"', 149, 4, 90)
+    place('Microwave base 24"', 150, 91, 180)
+  }
+  place('Waste pullout 18"', 72, 91, 180)
+  place(layout === "oak" ? 'Sink base 30"' : 'Sink base 36"', 90, 91, 180)
+  place("Dishwasher", layout === "oak" ? 120 : 126, 91, 180)
+
+  if (layout === "bar") {
+    const id = wallId("f1", "Dining Area ↔ Kitchen")
+    if (id) d.walls.removed.push(id)
+    parts.push(["Breakfast ledge", "f1", "Dining Area", 72, -4.5, 180],
+      ["Counter stool", "f1", "Dining Area", 84, 11, 180],
+      ["Counter stool", "f1", "Dining Area", 120, 11, 180])
+  }
+  return furnish(d, parts)
+}
+
 export type Template = { id: string; name: string; about: string; build: () => Data }
 export const TEMPLATES: Template[] = [
   { id: "today", name: "House today", about: "Walls, fixtures, lights and outlets as they are now. No furniture.", build: houseToday },
+  { id: "kitchen-oak", name: "Kitchen A · Pantry swap", about: "Integrated fridge at the pantry end, prep drawers beside the range and a microwave station by the window.", build: () => kitchen("oak") },
+  { id: "kitchen-baking", name: "Kitchen B · Baking counter", about: "Fridge in the old hutch corner and 48 inches of uninterrupted worktop beside the sink.", build: () => kitchen("baking") },
+  { id: "kitchen-bar", name: "Kitchen C · Breakfast bar", about: "Open the dining wall for two seats behind the sink. Check the structure and utilities first.", build: () => kitchen("bar") },
   { id: "furnished", name: "Furnished", about: "The house today with a sofa, dining table and beds in every bedroom.", build: () => furnish(houseToday(), FURNITURE) },
   {
     id: "open-kitchen", name: "Open kitchen", about: "Furnished, with the dining–kitchen wall taken out and an island.",
