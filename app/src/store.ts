@@ -29,12 +29,17 @@ export const history = new Y.UndoManager(layoutsY, { trackedOrigins: new Set([LO
 
 // ---------------------------------------------------------------- tiny stores
 type Listener = () => void
-function createStore<T>(initial: T) {
+function createUIStore(initial: UI) {
   let value = initial
   const ls = new Set<Listener>()
   return {
     get: () => value,
-    set(next: Partial<T>) { value = { ...value, ...next }; ls.forEach(l => l()) },
+    set(next: Partial<UI>) {
+      const previous = value
+      value = { ...value, ...next }
+      if (value.page !== previous.page || value.layoutId !== previous.layoutId) value.hideFurniture = false
+      ls.forEach(l => l())
+    },
     subscribe(l: Listener) { ls.add(l); return () => { ls.delete(l) } },
   }
 }
@@ -47,7 +52,7 @@ export type UI = {
   /** Leave movable furniture off the plan (fixtures stay). */
   hideFurniture: boolean
 }
-export const ui = createStore<UI>({
+export const ui = createUIStore({
   page: "files", layoutId: "", floor: "f1", mode: "furniture", tool: "select", sel: null, doorWidth: 32, hideFurniture: false,
 })
 export const useUI = () => useSyncExternalStore(ui.subscribe, ui.get)
@@ -248,10 +253,10 @@ doc.on("update", () => {
   if (layoutsY.size && !layoutsY.has(layoutId)) ui.set({ layoutId: layouts()[0].id, sel: null, ...(page === "file" ? { page: "files" as const } : {}) })
 })
 ui.subscribe(() => {
-  const { layoutId, floor, hideFurniture } = ui.get()
-  if (layoutId) localStorage.setItem("austin-planner:view", JSON.stringify({ layoutId, floor, hideFurniture }))
+  const { layoutId, floor } = ui.get()
+  if (layoutId) localStorage.setItem("austin-planner:view", JSON.stringify({ layoutId, floor }))
 })
 try {
   const v = JSON.parse(localStorage.getItem("austin-planner:view") || "null")
-  if (v && typeof v.layoutId === "string") ui.set({ layoutId: v.layoutId, floor: isFloor(v.floor) ? v.floor : "f1", hideFurniture: v.hideFurniture === true })
+  if (v && typeof v.layoutId === "string") ui.set({ layoutId: v.layoutId, floor: isFloor(v.floor) ? v.floor : "f1" })
 } catch { /* fresh */ }

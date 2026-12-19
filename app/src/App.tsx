@@ -141,7 +141,7 @@ export default function App() {
         }} /> : view === "Electrical" ? <Electrical key={layout.id} layout={layout} onEdit={p => {
           ui.set({ mode: "electrical", floor: p.floor, tool: "select", sel: { type: "point", id: p.id } })
           setView("Plan")
-        }} /> : <Preview key={u.floor} layout={layout} floor={u.floor} walk={view === "Walk"} hide={u.hideFurniture} toggle={toggleFurniture} />}
+        }} /> : <Preview key={layout.id + ":" + u.floor} layout={layout} floor={u.floor} walk={view === "Walk"} hide={u.hideFurniture} toggle={toggleFurniture} />}
       </Suspense> : <>
       <FloorPlanRoot className="plan-wrap" aria-label="Floor plan" value={summary}>
         <Plan layout={layout} />
