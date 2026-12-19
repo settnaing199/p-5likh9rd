@@ -38,6 +38,21 @@ const FURNITURE: Place[] = [
   ["Desk", "f2", "Rear Bedroom", 10, 91, 180],
 ]
 
+// The side entry leaves a passage from the kitchen to the rear exit.
+function sideEntryBath(d: Data) {
+  const wall = newId()
+  d.walls.added.push({ id: wall, floor: "f1", o: "v", t: 4.5, at: 57.5, px: 59.75, py: 67 })
+  d.walls.removedDoors.push("f1:27.6,97,30,6")
+  d.walls.removed.push("f1:62,97,34,6")
+  d.walls.doors.push({ id: newId(), floor: "f1", wall, off: 46.5, dw: 32 })
+  d.items = d.items.map(it => {
+    if (it.id === "cur6") return { ...it, name: "Corner shower 36×36", kind: "neo", x: 0, y: 15, w: 36, d: 36, rot: 0 }
+    if (it.id === "cur7") return { ...it, x: 0, y: 79, rot: 270 }
+    if (it.id === "cur8") return { ...it, x: 0, y: 53, rot: 90 }
+    return it
+  })
+}
+
 function kitchen(layout: "oak" | "baking" | "bar"): Data {
   const d = houseToday()
   d.items = d.items.filter(it => it.floor !== "f1" || !["Base cabinets", "Pantry tower", "Range", "Fridge"].includes(it.name))
@@ -68,6 +83,7 @@ function kitchen(layout: "oak" | "baking" | "bar"): Data {
       ["Counter stool", "f1", "Dining Area", 84, 11, 180],
       ["Counter stool", "f1", "Dining Area", 120, 11, 180])
   }
+  sideEntryBath(d)
   return furnish(d, parts)
 }
 
