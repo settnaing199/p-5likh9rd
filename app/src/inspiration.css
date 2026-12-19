@@ -1,0 +1,45 @@
+* { box-sizing:border-box }
+body { margin:0; background:#f8f6f1; color:#282d26; font:14px/1.5 system-ui,sans-serif }
+main { width:min(94%,1360px); margin:auto; padding-bottom:60px }
+header { padding:30px 0 22px }
+a { text-decoration:none; color:inherit; font-weight:600 }
+a:hover { text-decoration:underline }
+h1 { font:normal clamp(42px,5vw,68px)/1.1 Georgia,serif; margin:25px 0 6px; letter-spacing:-.04em }
+p, .gallery span, [role=status] { color:#63665e; margin:0 }
+button,select { font:inherit; color:inherit; cursor:pointer; background:transparent; border:0; padding:0 }
+:focus-visible { outline:3px solid #507fb3; outline-offset:3px }
+.filters,.filters div,figcaption,.arrows { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+.filters { border-block:1px solid #ddd9d0; padding:14px 0; margin-bottom:24px }
+.filters div { gap:4px; margin-right:auto }
+.filters button,select { border-radius:22px; padding:9px 15px; font-weight:500 }
+.filters button:hover { background:#eae7df }
+.filters button[aria-pressed=true] { background:#304b3f; color:white }
+select { border:1px solid #d2cfc7; padding-right:10px }
+[role=status] { min-width:70px; text-align:right; font-size:13px }
+.gallery { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:30px 20px }
+.gallery button { text-align:left; align-self:start; border-radius:12px }
+.gallery img { width:100%; aspect-ratio:1.46; object-fit:cover; display:block; border-radius:12px; background:#eae5da }
+strong { display:block; font:normal 23px/1.2 Georgia,serif; margin:12px 0 4px }
+.gallery button:hover strong { text-decoration:underline; text-underline-offset:4px }
+body:has(dialog[open]) { overflow:hidden }
+dialog { width:100%; height:100%; max-width:none; max-height:none; padding:16px; border:0; background:#131511f7; color:white }
+dialog[open] { display:grid; place-items:center }
+figure { width:fit-content; max-width:100%; margin:0 }
+figure img { display:block; max-width:100%; width:auto; height:auto; max-height:calc(100dvh - 188px); margin:auto; object-fit:contain }
+figcaption { justify-content:space-between; padding:12px 0; font-size:13px; color:#d9d8d4 }
+figcaption strong { color:white; margin:0 0 4px }
+dialog button { font-size:24px; width:44px; height:44px; border-radius:50%; background:#32342f; color:white }
+dialog button:hover { background:#50524b }
+.close { position:absolute; top:14px; right:14px; font-size:30px }
+@media(max-width:900px) { .gallery { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@media(max-width:580px) {
+  main { width:92% }
+  header { padding:16px 0 }
+  h1 { margin-top:16px }
+  .filters div { width:100% }
+  .filters button { padding:8px 10px }
+  .filters { justify-content:space-between }
+  .gallery { grid-template-columns:1fr; gap:22px }
+  figure img { max-height:calc(100dvh - 240px) }
+  figcaption { flex-direction:column; text-align:center }
+}

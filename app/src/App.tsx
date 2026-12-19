@@ -69,6 +69,12 @@ export default function App() {
     <ToastRegion>{item => <Toast className="toast"><ToastTitle />{item.description && <ToastDescription />}{item.action && <ToastAction />}</Toast>}</ToastRegion>
   </>
   const right = <>
+    <a className="inspiration-link" href="./inspiration.html" target="_blank" rel="noopener" aria-label="Inspiration gallery (opens in new tab)" title="Inspiration gallery">
+      <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+        <rect x="2" y="3" width="16" height="14" rx="3"/><circle cx="7" cy="8" r="1.5"/><path d="m3 15 4-3 2 1.5 4-5 5 5"/>
+      </svg>
+      <span>Inspiration</span>
+    </a>
     <People />
     <Button className="primary" onClick={() => setDialog("share")}>Share</Button>
   </>

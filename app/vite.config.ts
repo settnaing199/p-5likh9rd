@@ -5,6 +5,6 @@ import { defineConfig } from "vite"
 export default defineConfig({
   base: "./",
   plugins: [react()],
-  build: { outDir: "../planner", emptyOutDir: true },
+  build: { outDir: "../planner", emptyOutDir: true, rolldownOptions: { input: ["index.html", "inspiration.html"] } },
   server: { fs: { allow: [".."] } },
 })
