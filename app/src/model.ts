@@ -15,13 +15,99 @@ function box(parent: T.Object3D, color: string, x: number, y: number, z: number,
   return mesh
 }
 
+// Work in inches so adjoining units share a counter line and hardware sizes.
+function kitchenUnit(group:T.Group, item:Item, backed:boolean, uppers:boolean) {
+  const {kind,w,d} = item
+  const h = P.height(item)
+  const front=d/2, back=-front
+  const wood="#cda77e", ivory="#f6efdf", brass="#b58a48", steel="#b9c1c4", glass="#232c31"
+  const part=(color:string,x:number,y:number,z:number,width:number,height:number,depth:number,r=0)=>
+    box(group,color,x,y,z,width,height,depth,r)
+  function doors(y:number,height:number,z:number,color:string,upper=false) {
+    const count=Math.ceil(w/21), width=w/count
+    for(let i=0;i<count;i++) {
+      const x=(i+.5)*width-w/2
+      part(color,x,y,z,width-.16,height-.12,.75,.08)
+      part(color,x,y+1.65,z+.39,width-3.5,height-3.4,.12)
+      part(brass,x+(i%2 ? -1:1)*(width/2-1.2),y+(upper ? 2 : height-6),z+.83,.35,4,.7,.12)
+    }
+  }
+  if(kind==="fridge") {
+    part(steel,0,0,-.8,w,h,d-1.6,.3)
+    for(const [base,size] of [[2,h*.3-2.2],[h*.3,h*.7]]) {
+      part(steel,0,base,front-.8,w-.15,size,1.6,.4)
+    }
+    part(metal,0,h*.3-.2,front-.6,w-.5,.2,1)
+    part(steel,w/2-2,h*.4,front+.8,.9,h*.41,1.6,.35)
+    part(steel,0,h*.3-3,front+.8,w*.75,.9,1.6,.35)
+  } else if(kind==="range") {
+    part(steel,0,0,0,w,h-1,d,.3)
+    part(glass,0,h-1,0,w,1,d)
+    for(const x of [-w/4,w/4]) for(const z of [-d/4,d/4]){
+      const ring=new T.Mesh(new T.TorusGeometry(Math.min(w,d)*.16,.19,8,32),new T.MeshStandardMaterial({color:steel}))
+      ring.rotation.x=Math.PI/2
+      ring.position.set(x,h+.12,z)
+      group.add(ring)
+    }
+    part(glass,0,h*.18,front,w*.83,h*.48,.6,.25)
+    part(steel,0,h*.72,front+.9,w*.87,1.1,1.8,.35)
+    for(const x of [-.36,-.12,.12,.36]) part(metal,x*w,h*.84,front+.6,1.8,1.8,1.4,.6)
+  } else {
+    part(walnut,0,0,-1.5,w,4,d-3)
+    part(wood,0,4,-.5,w,h-5.5,d-1)
+    part(linen,0,h-1.5,.45,w,1.5,d+.9,.1)
+    if(kind==="dishwasher" || kind==="microwave") {
+      part(steel,0,4,front-.5,w-.2,h-5.6,1,.12)
+      const microwave=kind==="microwave"
+      part(glass,0,h-(microwave ? 17 : 4),front+.05,w-1,microwave ? 12 : 2,.2)
+      part(steel,0,h-(microwave ? 5 : 6),front+.7,w*.82,.75,1.3,.25)
+    } else if(kind==="drawers") {
+      const step=(h-5.5)/3
+      for(let i=0;i<3;i++){
+        part(wood,0,4+i*step,front-.5,w-.15,step-.18,1,.12)
+        part(brass,0,2+(i+1)*step,front+.5,w*.32,.45,.9,.16)
+      }
+    } else doors(4,h-5.5,front-.56,wood)
+    if(kind==="sink" || item.id==="cur2"){
+      const basin=Math.min(26,w*.8)
+      part(steel,0,h,.7,basin,.22,d*.68,.1)
+      part("#738588",0,h+.21,.7,basin*.92,.05,d*.59)
+      part(brass,0,h,back+2.4,1.25,12,1.25,.5)
+      part(brass,0,h+11,back+6,1.25,1.25,8,.5)
+      part(brass,0,h+9,back+9.35,1.25,3,1.25,.45)
+    }
+  }
+  if(!uppers || !backed) return
+  const hood=kind==="range", fridge=kind==="fridge"
+  const start=fridge ? h+1 : hood ? h+30 : 54
+  if(start>=90 || h>start) return
+  const depth=fridge ? d : 12
+  if(!fridge) part("#eee2ce",0,h,back+.2,w,start-h,.4)
+  part(ivory,0,start,back+(depth-1)/2,w,94-start,depth-1)
+  if(hood) {
+    part(ivory,0,start,back+9,w,6,18,.25)
+    part(steel,0,start-.6,back+9,w-.4,.7,17.8)
+    part(wood,0,start+5,back+9,w,1.4,18.25)
+  } else doors(start,94-start,back+depth-.5,ivory,true)
+  part(ivory,0,94,back+depth/2,w,1.8,depth+.8)
+}
+
 // Normalized parts stay inside the item's actual width, height and depth.
-function furnish(scene: T.Scene, item: Item) {
+function furnish(scene: T.Scene, item: Item, kitchen:boolean, walls:Rect[], uppers:boolean) {
   const f = P.footprint(item), group = new T.Group()
   group.position.set(f.x + f.w/2, .05, f.y + f.h/2)
   group.rotation.y = -item.rot * Math.PI / 180
-  group.scale.set(item.w, Math.max(.35, P.height(item)), item.d)
   scene.add(group)
+  if(kitchen && ["fridge","range","dishwasher","microwave","drawers","cabinet","sink"].includes(item.kind)
+    && item.w>=6 && item.d>=8 && P.height(item)>=20 && (P.height(item)<=40 || item.kind==="fridge")) {
+    const edge = item.rot===0 ? f.y : item.rot===180 ? f.y+f.h : item.rot===270 ? f.x : f.x+f.w
+    const backed = walls.some(r=>item.rot%180===0
+      ? Math.abs((item.rot===0 ? r.y+r.h : r.y)-edge)<.5 && r.x<=f.x && r.x+r.w>=f.x+f.w
+      : Math.abs((item.rot===270 ? r.x+r.w : r.x)-edge)<.5 && r.y<=f.y && r.y+r.h>=f.y+f.h)
+    kitchenUnit(group,item,backed,uppers)
+    return
+  }
+  group.scale.set(item.w, Math.max(.35, P.height(item)), item.d)
   const part = (color: string, x: number, y: number, z: number, w: number, h: number, d: number, r = 0) =>
     box(group, color, x, y, z, w, h, d, r)
   const slab = (color: string, y: number, h: number, r = 0) => part(color, 0, y, 0, 1, h, 1, r)
@@ -147,7 +233,7 @@ function furnish(scene: T.Scene, item: Item) {
   }
 }
 
-export function buildModel(scene: T.Scene, L: ReturnType<typeof P.buildLevel>, items: Item[], walk: boolean, evening: boolean, choices:Flooring = {}) {
+export function buildModel(scene: T.Scene, L: ReturnType<typeof P.buildLevel>, items: Item[], walk: boolean, evening: boolean, choices:Flooring = {}, uppers=true) {
   const height = ceilingHeight(L.key)
   const walls: Rect[] = P.wallBlocks(L)
   const solid = (r: Rect, color: string, base: number, h: number) =>
@@ -238,6 +324,10 @@ export function buildModel(scene: T.Scene, L: ReturnType<typeof P.buildLevel>, i
     }
     else occluder(r,82)
   }
-  for (const i of items) furnish(scene,i)
+  for (const i of items) {
+    const f=P.footprint(i)
+    const kitchen=P.roomAt(L,f.x+f.w/2,f.y+f.h/2)?.name.includes("Kitchen")
+    furnish(scene,i,kitchen,walls,uppers)
+  }
   return [...walls,...L.windows,...items.filter(i=>!i.soft).map(i=>P.footprint(i))] as Rect[]
 }

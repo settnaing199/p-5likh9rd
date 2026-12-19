@@ -18,6 +18,7 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
   const pose = useRef<{ aspect:number; room: string; reset: number; walk: boolean; position: T.Vector3; rotation: T.Euler; target?: T.Vector3 } | null>(null)
   const held = useRef(new Set<string>())
   const error = useRef<HTMLParagraphElement>(null)
+  const [uppers,setUppers] = useState(true)
   const [evening, setEvening] = useState(false)
   const [neutral,setNeutral]=useState(true)
   const [roomIndex, setRoom] = useState(0)
@@ -90,7 +91,7 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
     renderer.shadowMap.needsUpdate = true
     const scene = new T.Scene()
     const b = bounds(L), cx = b.x+b.w/2, cz = b.y+b.h/2
-    const blocks = buildModel(scene,L,layout.items.filter(i=>i.floor===floor && !(hide && isFurniture(i))),walk,evening,layout.flooring)
+    const blocks = buildModel(scene,L,layout.items.filter(i=>i.floor===floor && !(hide && isFurniture(i))),walk,evening,layout.flooring,uppers)
     if(highlighted!==null) {
       const border=new T.MeshBasicMaterial({color:0x20b99e, toneMapped:false})
       for(const r of L.rooms as Room[]) {
@@ -116,6 +117,7 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
       if(sources===2) extra--
       const lamp=fixture(p,editing && !walk && p===point,lit,lit ? sources : 0)
       if(colorCheck) lamp.traverse(o=>{if(o instanceof T.SpotLight) o.color.set(0xffffff)})
+      if(!walk && !editing) lamp.traverse(o=>{if(o instanceof T.Mesh) o.layers.set(1)})
       fixtures.add(lamp)
     }
     const indirect=active.reduce((sum,p)=>sum+(p.brightness ?? 100)/100,0)
@@ -172,14 +174,21 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
       scene.background = new T.Color("#dae9ec")
       const clear = (x:number,z:number) => L.blocks.some((r:Rect)=>x>r.x && x<r.x+r.w && z>r.y && z<r.y+r.h) &&
         blocks.every(r=>x<r.x-8 || x>r.x+r.w+8 || z<r.y-8 || z>r.y+r.h+8)
+      const range=layout.items.find(i=>{
+        if(i.floor!==floor || i.kind!=="range") return false
+        const f=P.footprint(i)
+        return P.roomAt(L,f.x+f.w/2,f.y+f.h/2)===room
+      })
+      const target=range && P.footprint(range)
       let best = Infinity
       for (let x=room.x+8; x<room.x+room.w; x+=4) for (let z=room.y+8; z<room.y+room.h; z+=4) {
-        const score = Math.hypot(x-room.x-room.w/2,z-room.y-room.h*.82)
+        const score = Math.hypot(x-room.x-room.w/2,z-room.y-room.h*(target ? .5 : .82))
         if (score<best && clear(x,z)) { best=score; camera.position.set(x,62,z) }
       }
       if (!Number.isFinite(best)) message.textContent = "No clear standing space here. Choose another room or hide items."
       camera.rotation.order = "YXZ"
-      camera.rotation.x = -.22
+      if(target) camera.lookAt(target.x+target.w/2,40,target.y+target.h/2)
+      else camera.rotation.x = -.22
       if (resume && clear(previous.position.x, previous.position.z)) {
         camera.position.copy(previous.position)
         camera.rotation.copy(previous.rotation)
@@ -241,7 +250,7 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
       controls?.dispose()
       disposeModel(scene)
     }
-  },[L,layout.items,layout.flooring,floor,walk,hide,room,reset,evening,lights,point,editing,solo,flooring,highlighted,colorCheck])
+  },[L,layout.items,layout.flooring,floor,walk,hide,room,reset,evening,lights,point,editing,solo,flooring,highlighted,colorCheck,uppers])
   return <div className={["scene",evening && "evening",panel && "tools-open",flooring && "floor-pick",placing && !walk && "placing"].filter(Boolean).join(" ")}>
     <canvas tabIndex={0} ref={canvas} aria-label={walk ? "Walk through the floor" : "Orbit the floor in 3D"} />
     <div className="scene-tools">
@@ -256,6 +265,7 @@ export default function Preview({layout, floor, walk, hide, toggle}: Props) {
       </select>}
       {(["Lights","Flooring"] as const).map(name=><button key={name} aria-expanded={panel===name} onClick={()=>openPanel(panel===name ? null : name)}>{name}</button>)}
       <button aria-label={evening ? "Day lighting" : "Evening lighting"} onClick={()=>{setEvening(!evening);setNeutral(false)}}>{evening ? "Day" : "Evening"}</button>
+      {floor==="f1" && !hide && <button aria-pressed={uppers} onClick={()=>setUppers(!uppers)}>{uppers ? "Hide" : "Show"} uppers</button>}
       <button onClick={toggle}>{hide ? "Show" : "Hide"} items</button>
       <button onClick={()=>setReset(n=>n+1)}>Reset view</button>
     </div>

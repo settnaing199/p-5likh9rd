@@ -457,6 +457,7 @@
     toilet: 30, sink: 34, tub: 20, freetub: 24, shower: 80, neo: 80, walkin: 80, fridge: 70,
     range: 36, ledge: 36, dishwasher: 36, microwave: 36, drawers: 36, stool: 25, cabinet: 36, washer: 38, radiator: 26, stairs: 96 };
   const height = it => it.ht != null ? it.ht
+    : it.kind === "sink" && /^Sink base/i.test(it.name) ? 36
     : /wardrobe|bookshelf|pantry/i.test(it.name) ? 84 : HEIGHT[it.kind] ?? 30;
 
   /* What's wrong with each placed item on a built floor: overlapping another
