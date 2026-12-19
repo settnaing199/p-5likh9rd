@@ -41,6 +41,7 @@ export function Inspiration() {
       <a href="./"><span aria-hidden="true">←</span> House planner</a>
       <h1>Inspiration</h1>
       <p>Room ideas for Austin Street · AI design studies</p>
+      <a className="collection" href="./#collection=interiors" target="_blank" rel="noopener">Open editable copies of all 10 designs ↗</a>
     </header>
     <section className="filters" aria-label="Gallery filters">
       <div role="group" aria-label="Room">

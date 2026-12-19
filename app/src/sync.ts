@@ -148,11 +148,16 @@ export async function start() {
   const hash = new URLSearchParams(location.hash.slice(1))
   let roomId = hash.get("room") || ""
   let copied: unknown = null
-  if (hash.get("copy")) {
+  const interiors = hash.get("collection") === "interiors"
+  if (interiors) {
+    try { copied = (await import("./interiors.json")).default }
+    catch { setSession({ note: "Couldn’t load the ten designs. Reopen the collection when online." }) }
+    roomId = ""
+  } else if (hash.get("copy")) {
     try { copied = await readCopyLink(hash.get("copy")!) } catch { setSession({ note: "That copy link is damaged, so a fresh plan opened instead." }) }
     roomId = ""
   }
-  const template = TEMPLATES.find(t => t.id === hash.get("template"))?.id
+  const template = copied ? undefined : TEMPLATES.find(t => t.id === hash.get("template"))?.id
   if (template) roomId = ""
   if (!roomId || !/^[a-z0-9]{6,32}$/.test(roomId)) {
     const last = !copied && !template && localStorage.getItem("austin-planner:last-room")
@@ -170,8 +175,8 @@ export async function start() {
     try {
       const first = importPlan(copied)
       undo.clear()
-      ui.set({ layoutId: first, page: "file" })
-      setSession({ note: "This is your own copy of the plan someone sent. Share it to work on it together." })
+      ui.set({ layoutId: first, page: interiors ? "files" : "file" })
+      setSession({ note: interiors ? "These ten designs are your own editable copies." : "This is your own copy of the plan someone sent. Share it to work on it together." })
     } catch { seed() }
   }
   if (!layouts().length) {

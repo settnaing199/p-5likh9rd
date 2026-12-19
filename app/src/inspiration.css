@@ -43,3 +43,5 @@ dialog button:hover { background:#50524b }
   figure img { max-height:calc(100dvh - 240px) }
   figcaption { flex-direction:column; text-align:center }
 }
+
+.collection { display:inline-block; margin-top:16px; background:#304b3f; color:white; padding:10px 18px; border-radius:24px }
